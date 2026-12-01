@@ -3,13 +3,15 @@ using UnityEngine;
 using Unity.Robotics.ROSTCPConnector;
 using RosMessageTypes.Ur10eRg2Moveit;  // CollisionObjectMsg
 using RosMessageTypes.Shape;           // SolidPrimitiveMsg
-using RosMessageTypes.Std;             // HeaderMsg
-using RosMessageTypes.Geometry;        // PoseMsg, PointMsg, QuaternionMsg
+using RosMessageTypes.Std;             // HeaderMsg, ColorRGBAMsg
+using RosMessageTypes.Geometry;        // PoseMsg, PointMsg, QuaternionMsg, Vector3Msg
+using RosMessageTypes.Visualization;   // MarkerMsg
 
 /// Sends every BoxCollider in `obstacles` (table, basket walls, ...) to MoveIt as a collision object,
-/// so the planner routes around them and never drives the gripper into the table.
+/// and continuously publishes the tomato as a visual RViz Marker so it moves live without blocking grasps.
 public class PlanningSceneSync : MonoBehaviour
 {
+    [Header("MoveIt Collision Obstacles")]
     [Tooltip("Same object as HarvestPoseClient.robotBase.")]
     public Transform robotBase;
     [Tooltip("MoveIt planning frame, normally the robot's base_link.")]
@@ -19,7 +21,27 @@ public class PlanningSceneSync : MonoBehaviour
     public float margin = 0.02f;
     public List<BoxCollider> obstacles = new List<BoxCollider>();
 
+    [Header("Tomato Visual Marker (RViz)")]
+    [Tooltip("Drag your Tomato GameObject here so RViz displays it live.")]
+    public Transform tomato;
+    public string tomatoMarkerTopic = "/tomato_marker";
+    [Tooltip("Diameter of the red sphere in RViz (metres).")]
+    public float tomatoDiameter = 0.08f;
+    public float markerPublishRateHz = 20f;
+
+    [Header("End-Effector Trail (RViz)")]
+    [Tooltip("Drag tool0 or GripPoint here to trace the arm's path in RViz.")]
+    public Transform trailTarget;
+    public string trailMarkerTopic = "/arm_trail_marker";
+    public float minTrailStep = 0.01f; // Record a point every 1 cm
+    public int maxTrailPoints = 1000;
+
+    readonly List<PointMsg> trailPoints = new List<PointMsg>();
+    Vector3 lastTrailWorldPos;
+    bool hasLastTrailPos;
+
     ROSConnection ros;
+    float nextMarkerTime;
 
     void Start()
     {
@@ -27,8 +49,20 @@ public class PlanningSceneSync : MonoBehaviour
 
         // Explicitly register with the ROS package name expected by MoveIt
         ros.RegisterPublisher(topic, "moveit_msgs/CollisionObject");
+        ros.RegisterPublisher<MarkerMsg>(tomatoMarkerTopic);
+        ros.RegisterPublisher<MarkerMsg>(trailMarkerTopic);
 
         Invoke(nameof(PublishAll), 1.0f); // Give the TCP connection a moment to establish
+    }
+
+    void Update()
+    {
+        if (tomato == null || robotBase == null || ros == null) return;
+        if (Time.time < nextMarkerTime) return;
+
+        nextMarkerTime = Time.time + (1f / Mathf.Max(1f, markerPublishRateHz));
+        PublishTomatoMarker();
+        UpdateTrailMarker();
     }
 
     [ContextMenu("Publish Obstacles")]
@@ -94,5 +128,61 @@ public class PlanningSceneSync : MonoBehaviour
 
         ros.Publish(topic, msg);
         Debug.Log($"[PlanningScene] Published '{msg.id}' to '{topic}'.");
+    }
+
+    void PublishTomatoMarker()
+    {
+        // Use the exact same Unity -> ROS conversion as Publish() so alignment matches RViz
+        Vector3 lp = robotBase.InverseTransformPoint(tomato.position);
+        Quaternion lr = Quaternion.Inverse(robotBase.rotation) * tomato.rotation;
+
+        var marker = new MarkerMsg
+        {
+            header = new HeaderMsg { frame_id = frameId },
+            ns = "tomato",
+            id = 0,
+            type = MarkerMsg.SPHERE,
+            action = MarkerMsg.ADD,
+            pose = new PoseMsg(
+                new PointMsg(lp.z, -lp.x, lp.y),
+                new QuaternionMsg(-lr.z, lr.x, -lr.y, lr.w)
+            ),
+            scale = new Vector3Msg(tomatoDiameter, tomatoDiameter, tomatoDiameter),
+            color = new ColorRGBAMsg(0.85f, 0.1f, 0.1f, 1.0f) // Red
+        };
+
+        ros.Publish(tomatoMarkerTopic, marker);
+    }
+
+    void UpdateTrailMarker()
+    {
+        if (trailTarget == null || robotBase == null || ros == null) return;
+
+        Vector3 worldPos = trailTarget.position;
+        if (hasLastTrailPos && Vector3.Distance(worldPos, lastTrailWorldPos) < minTrailStep)
+            return;
+
+        lastTrailWorldPos = worldPos;
+        hasLastTrailPos = true;
+
+        Vector3 lp = robotBase.InverseTransformPoint(worldPos);
+        trailPoints.Add(new PointMsg(lp.z, -lp.x, lp.y));
+        if (trailPoints.Count > maxTrailPoints)
+            trailPoints.RemoveAt(0);
+
+        var marker = new MarkerMsg
+        {
+            header = new HeaderMsg { frame_id = frameId },
+            ns = "arm_trail",
+            id = 1,
+            type = MarkerMsg.LINE_STRIP,
+            action = MarkerMsg.ADD,
+            pose = new PoseMsg(new PointMsg(0, 0, 0), new QuaternionMsg(0, 0, 0, 1)),
+            scale = new Vector3Msg(0.008, 0, 0), // Line thickness (8 mm)
+            color = new ColorRGBAMsg(0.0f, 0.85f, 1.0f, 1.0f), // Cyan
+            points = trailPoints.ToArray()
+        };
+
+        ros.Publish(trailMarkerTopic, marker);
     }
 }

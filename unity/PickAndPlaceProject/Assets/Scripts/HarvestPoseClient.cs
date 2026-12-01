@@ -13,6 +13,7 @@ public class HarvestPoseClient : MonoBehaviour
 
     // Must be below RESET_SENTINEL (-100) in harvest_pose_server.py.
     const float ResetSentinel = -999f;
+    const float ReturnHomeSentinel = -50f;
 
     [Header("Scene references")]
     public Transform tomatoTarget;
@@ -60,7 +61,7 @@ public class HarvestPoseClient : MonoBehaviour
 
     [Header("Timing")]
     [Tooltip("Seconds to wait for the ROS service before giving up on a step.")]
-    public float serviceTimeout = 60f;
+    public float serviceTimeout = 90f;
     [Tooltip("Seconds to let the arm settle after a trajectory finishes.")]
     public float armSettleTime = 0.3f;
 
@@ -466,7 +467,7 @@ public class HarvestPoseClient : MonoBehaviour
             (basket,      gripperClosed, "Lower into basket"),
             (basket,      gripperOpen,   "Release tomato"),
             (basket + up, gripperOpen,   "Lift from basket"),
-            (startPosition, gripperOpen, "Return to start position")
+            (startPosition, ReturnHomeSentinel, "Return to exact start joints")
         };
 
         bool completed = true;
@@ -509,6 +510,8 @@ public class HarvestPoseClient : MonoBehaviour
         );
         request.gripper_position = gripperPosition;
 
+        float realGripperPos = (gripperPosition <= ReturnHomeSentinel) ? gripperOpen : gripperPosition;
+
         List<Vector3> unityDistances = GetDistanceVectors();
         request.distance_vectors = new Vector3Msg[unityDistances.Count];
         for (int i = 0; i < unityDistances.Count; i++)
@@ -548,7 +551,7 @@ public class HarvestPoseClient : MonoBehaviour
         yield return PlayTrajectory(result.trajectory);
         yield return new WaitForSeconds(armSettleTime);
 
-        ApplyGripper(gripperPosition);
+        ApplyGripper(realGripperPos);
         yield return new WaitForSeconds(gripperSettleTime);
 
         // Diagnostic: how far is the real approach axis from straight down?
@@ -565,8 +568,9 @@ public class HarvestPoseClient : MonoBehaviour
 
     void SetArmTargets(ArticulationBody[] cols, double[] from, double[] to, float a)
     {
-        // Adjust smoothingFactor between 0.05f (very smooth/laggy) and 1.0f (instant/rigid)
-        float smoothingFactor = 0.2f; 
+        // For BiRRT-APF pruned paths, smoothing factor should be increased 
+        // to handle larger distances between the optimized keypoints
+        float smoothingFactor = 0.4f; // Increased from 0.2f for wider keypoint spans
 
         for (int i = 0; i < cols.Length && i < from.Length && i < to.Length; i++)
         {
@@ -575,10 +579,8 @@ public class HarvestPoseClient : MonoBehaviour
             double rad = from[i] + (to[i] - from[i]) * a;
             var drive = cols[i].xDrive;
             
-            // This line defines the variable so it exists in the current context
             float commandedTarget = (float)(rad * Mathf.Rad2Deg);
             
-            // Smoothly blend the current physical position toward the commanded target
             drive.target = Mathf.Lerp(drive.target, commandedTarget, smoothingFactor);
             
             cols[i].xDrive = drive;

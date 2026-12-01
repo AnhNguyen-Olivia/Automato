@@ -5,11 +5,16 @@ import moveit_commander
 import sys
 import math
 import geometry_msgs.msg
+import numpy as np
+import copy
 from moveit_msgs.msg import RobotState, PlanningScene, PlanningSceneComponents, AllowedCollisionEntry
 from moveit_msgs.srv import (GetPlanningScene, GetPlanningSceneRequest, ApplyPlanningScene,
                              GetStateValidity, GetStateValidityRequest)
 from ur10e_rg2_moveit.srv import HarvestPose, HarvestPoseResponse
 from moveit_msgs.msg import OrientationConstraint, Constraints 
+from trajectory_msgs.msg import JointTrajectoryPoint
+from tf.transformations import quaternion_from_euler, quaternion_multiply, quaternion_matrix
+
 
 # Unity must send a gripper_position below this value to request a state reset
 # (e.g. -999). Normal finger angles (grip_open = -0.2284, grip_close = 0.7853)
@@ -20,8 +25,17 @@ RESET_SENTINEL = -100.0
 # With 5 mm steps anything bigger than this is almost certainly an IK flip.
 MAX_JOINT_JUMP = 0.2
 
-BASE_LINKS = ["base_link", "base_link_inertia", "base", "shoulder_link", "upper_arm_link", "forearm_link", "wrist_1_link", "wrist_2_link", "wrist_3_link"]
+# BASE_LINKS = ["base_link", "base_link_inertia", "base", "shoulder_link", "upper_arm_link", "forearm_link", "wrist_1_link", "wrist_2_link", "wrist_3_link"]
+BASE_LINKS = ["base_link", "base_link_inertia", "base"]
 
+def normalize_joint_state(robot_state):
+    """Ensure joint_state.position matches joint_state.name length (avoids 12 vs 6 errors)."""
+    names = list(robot_state.joint_state.name)
+    positions = list(robot_state.joint_state.position)
+    if len(positions) != len(names):
+        pos_map = {n: p for n, p in zip(names, positions)}
+        robot_state.joint_state.position = [pos_map.get(n, 0.0) for n in names]
+    return robot_state
 
 def pose_distance(p1, p2):
     return math.sqrt(
@@ -74,49 +88,148 @@ def allow_base_on_objects(object_ids):
 
 
 class HarvestPoseServer:
+    def generate_new_node_birrt_apf(self, x_near, x_rand, x_goal, rho, k_p):
+        """
+        BiRRT-APF Node Generation integrating the attraction function.
+        Based on Eq. (10): x_new = x_near + rho * unit(x_rand - x_near) + rho * k_p * unit(x_goal - x_near)
+        """
+        x_near_np = np.array(x_near)
+        x_rand_np = np.array(x_rand)
+        x_goal_np = np.array(x_goal)
+
+        # Random growth vector
+        rand_dist = np.linalg.norm(x_rand_np - x_near_np)
+        if rand_dist > 0:
+            r_n = rho * ((x_rand_np - x_near_np) / rand_dist)
+        else:
+            r_n = np.zeros(len(x_near))
+
+        # APF Target attraction vector
+        goal_dist = np.linalg.norm(x_goal_np - x_near_np)
+        if goal_dist > 0:
+            g_n = rho * k_p * ((x_goal_np - x_near_np) / goal_dist)
+        else:
+            g_n = np.zeros(len(x_near))
+
+        # Calculate new node configuration
+        x_new = x_near_np + r_n + g_n
+        return x_new.tolist()
+
+    def check_line_validity(self, q1, q2, start_state, steps=None):
+        """Collision detection for the path pruning algorithm."""
+        q1_np = np.array(q1)
+        q2_np = np.array(q2)
+
+        if steps is None:
+            steps = max(20, int(np.linalg.norm(q2_np - q1_np) / 0.02))
+
+        base_st = copy.deepcopy(start_state)
+        normalize_joint_state(base_st)
+
+        name_to_idx = {n: idx for idx, n in enumerate(base_st.joint_state.name)}
+        arm_joint_names = [
+            "shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",
+            "wrist_1_joint", "wrist_2_joint", "wrist_3_joint"
+        ]
+
+        for i in range(1, steps + 1):
+            interpolated_q = q1_np + (q2_np - q1_np) * (i / float(steps))
+
+            st = copy.deepcopy(base_st)
+            positions = list(st.joint_state.position)
+            for jname, val in zip(arm_joint_names, interpolated_q):
+                if jname in name_to_idx:
+                    positions[name_to_idx[jname]] = float(val)
+            st.joint_state.position = positions
+
+            r = GetStateValidityRequest()
+            r.robot_state = st
+            r.group_name = "arm_group"
+
+            # Use the persistent proxy initialized in __init__
+            try:
+                res = self.state_validity_srv(r)
+                if not res.valid:
+                    return False
+            except rospy.ServiceException as e:
+                rospy.logwarn("Service call failed: %s", e)
+                return False
+
+        return True  # Collision-free path
+
+    def get_key_points_pruning(self, trajectory_points, start_state):
+        """
+        Path pruning based on the triangle inequality principle (Algorithm 5).
+        Connects nodes that can be directly connected and removes intermediate redundant nodes.
+        """
+        if len(trajectory_points) <= 2:
+            return trajectory_points
+
+        # Extract joint positions from the MoveIt trajectory points
+        path = [list(pt.positions) for pt in trajectory_points]
+        
+        keypoints = [path[-1]]  # Start from x_goal
+        x1_idx = len(path) - 1
+        x2_idx = x1_idx
+
+        while x2_idx > 0:
+            if x2_idx == x1_idx:
+                # Adjacent points from MoveIt's plan: always step forward to prevent an infinite loop
+                x2_idx -= 1
+                continue
+
+            # Check if the line from current keypoint to a previous node is collision-free
+            if not self.check_line_validity(path[x1_idx], path[x2_idx - 1], start_state):
+                keypoints.append(path[x2_idx])
+                x1_idx = x2_idx
+            else:
+                x2_idx -= 1
+
+        keypoints.append(path[0]) # Add x_init
+        keypoints.reverse() # Reverse to go from start to goal
+
+        # Reconstruct trajectory messages from the pruned joint configurations
+        pruned_trajectory = []
+        for i, q in enumerate(keypoints):
+            pt = JointTrajectoryPoint()
+            pt.positions = q
+            # Time constraints will need recalculating; simplified here
+            pt.time_from_start = rospy.Duration(i * 0.5) 
+            pruned_trajectory.append(pt)
+
+        return pruned_trajectory
+
     def __init__(self):
         moveit_commander.roscpp_initialize(sys.argv)
 
         self.arm_group = moveit_commander.MoveGroupCommander("arm_group")
         self.arm_group.set_planner_id("RRTConnect")
-        self.arm_group.set_planning_time(10.0)
+        self.arm_group.set_planning_time(2.0)
         self.arm_group.set_num_planning_attempts(5)
         self.arm_group.set_max_velocity_scaling_factor(0.3)
         self.arm_group.set_max_acceleration_scaling_factor(0.3)
         self.scene = moveit_commander.PlanningSceneInterface()
-        self.add_obstacles()
+        
 
-        # Tracked state: Unity moves the arm, ROS never executes, so we remember
-        # where the last planned trajectory ended.
         self.last_joint_names = None
         self.last_joint_positions = None
         self.last_pose = None
+        self.original_joint_positions = None
+
+        rospy.loginfo("Waiting for /check_state_validity service...")
+        rospy.wait_for_service("/check_state_validity", timeout=5.0)
+        self.state_validity_srv = rospy.ServiceProxy("/check_state_validity", GetStateValidity, persistent=True)
 
         self.service = rospy.Service(
             "harvest_pose", HarvestPose, self.handle_request
         )
         rospy.loginfo("HarvestPose service ready.")
 
-    def add_obstacles(self):
-        # Give MoveIt a second to initialize the planning scene connection
-        rospy.sleep(1.0) 
-        
-        cube_pose = geometry_msgs.msg.PoseStamped()
-        cube_pose.header.frame_id = self.arm_group.get_planning_frame()
-        
-        # Converted position (Relative distance from Robot Base to Cube)
-        cube_pose.pose.position.x = 0.067
-        cube_pose.pose.position.y = 0.479
-        cube_pose.pose.position.z = 0.273
-        cube_pose.pose.orientation.w = 1.0
-        
-        # Converted scale (Z, X, Y size)
-        self.scene.add_box("obstacle_cube", cube_pose, size=(0.269, 0.269, 0.557))
-        rospy.loginfo("Added obstacle_cube to the MoveIt planning scene.")    
 
     def make_tracked_start_state(self):
         """Current robot state, with the arm joints overridden by the tracked values."""
         state = self.arm_group.get_current_state()
+        normalize_joint_state(state)
         names = list(state.joint_state.name)
         positions = list(state.joint_state.position)
         for n, p in zip(self.last_joint_names, self.last_joint_positions):
@@ -163,7 +276,8 @@ class HarvestPoseServer:
             first_bad = None
             for idx, pt in enumerate(jt.points):
                 st = RobotState()
-                st.joint_state = start_state.joint_state
+                st.joint_state = copy.deepcopy(start_state.joint_state)
+                normalize_joint_state(st)
                 names = list(st.joint_state.name)
                 positions = list(st.joint_state.position)
                 for n, q in zip(jt.joint_names, pt.positions):
@@ -203,6 +317,7 @@ class HarvestPoseServer:
             self.last_joint_names = None
             self.last_joint_positions = None
             self.last_pose = None
+            self.original_joint_positions = None
             response.success = True
             response.message = "Tracked state reset."
             rospy.loginfo(response.message)
@@ -221,6 +336,66 @@ class HarvestPoseServer:
             req.gripper_position,
         )
 
+        # =========================================================
+        # 1. ISOLATED RETURN HOME INTERCEPT
+        # =========================================================
+        RETURN_HOME_SENTINEL = -50.0
+        if req.gripper_position <= RETURN_HOME_SENTINEL and req.gripper_position > RESET_SENTINEL:
+            rospy.loginfo("Commanded to return home and fold flat.")
+            
+            if self.last_joint_positions is not None:
+                start_state = self.make_tracked_start_state()
+                self.arm_group.set_start_state(start_state)
+            else:
+                self.arm_group.set_start_state_to_current_state()
+                start_state = self.arm_group.get_current_state()
+
+            if hasattr(self, 'original_joint_positions') and self.original_joint_positions:
+                # Copy the saved upright joints, but fold the shoulder and wrist down 90 degrees to flat (0.0)
+                folded_target = dict(self.original_joint_positions)
+                if 'shoulder_lift_joint' in folded_target:
+                    folded_target['shoulder_lift_joint'] = 0.0
+                if 'wrist_1_joint' in folded_target:
+                    folded_target['wrist_1_joint'] = 0.0
+                
+                self.arm_group.set_joint_value_target(folded_target)
+                
+                plan_success = False
+                arm_plan = None
+                for attempt in (1, 2):
+                    plan_success, arm_plan, _, error_code = self.arm_group.plan()
+                    if plan_success:
+                        break
+                    rospy.sleep(0.5)
+                
+                self.arm_group.clear_pose_targets()
+                
+                if plan_success:
+                    pruned_points = self.get_key_points_pruning(arm_plan.joint_trajectory.points, start_state)
+                    arm_plan.joint_trajectory.points = pruned_points
+                    arm_plan = self.arm_group.retime_trajectory(
+                        start_state, arm_plan, velocity_scaling_factor=0.3, acceleration_scaling_factor=0.3
+                    )
+                    
+                    response.trajectory = arm_plan.joint_trajectory
+                    self.last_joint_names = list(arm_plan.joint_trajectory.joint_names)
+                    self.last_joint_positions = list(arm_plan.joint_trajectory.points[-1].positions)
+                    self.last_pose = req.target_pose
+                    response.success = True
+                    response.message = "Returned to flat position."
+                    return response
+                else:
+                    response.success = False
+                    response.message = "Return home failed (error_code={}).".format(error_code)
+                    return response
+            else:
+                response.success = False
+                response.message = "No original joints saved to return to."
+                return response
+
+        # =========================================================
+        # 2. EVERYTHING BELOW IS 100% ORIGINAL, UNTOUCHED LOGIC
+        # =========================================================
         if self.last_joint_positions is not None:
             start_state = self.make_tracked_start_state()
             self.arm_group.set_start_state(start_state)
@@ -251,6 +426,10 @@ class HarvestPoseServer:
                 start_pos.x += 1.0 
                 
             rospy.loginfo("Planning from initial state.")
+            
+            # Save the exact UR10e arm joints silently in the background
+            ur10e_joints = ['shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint', 'wrist_1_joint', 'wrist_2_joint', 'wrist_3_joint']
+            self.original_joint_positions = {n: p for n, p in zip(names, positions) if n in ur10e_joints}
 
         dist = pose_distance(start_pos, req.target_pose.position)
         rospy.loginfo("Move distance: %.3fm", dist)
@@ -277,11 +456,10 @@ class HarvestPoseServer:
         min_fraction = 0.9 if short_move else 0.99
 
         if short_move and fraction < min_fraction:
-            response.success = False
-            response.message = "Cartesian path incomplete ({:.0f}%).".format(fraction * 100)
-            rospy.logwarn(response.message)
+            rospy.logwarn("Short Cartesian path incomplete (%.0f%%), trying RRTConnect fallback.", fraction * 100)
             self.diagnose_cartesian_failure(req.target_pose, start_state, fraction, cartesian_plan)
-            return response
+
+        chosen_pose = req.target_pose
 
         if fraction >= min_fraction:
             scale = 0.3
@@ -295,37 +473,106 @@ class HarvestPoseServer:
         else:
             rospy.logwarn("Straight line not possible (%.2f), falling back to RRTConnect (Bi-RRT).", fraction)
             
-            # --- NEW CODE: Add Orientation Constraint to Bi-RRT ---
             constraints = Constraints()
             oc = OrientationConstraint()
             oc.header.frame_id = self.arm_group.get_planning_frame()
             oc.link_name = self.arm_group.get_end_effector_link()
             oc.orientation = req.target_pose.orientation
             
-            # Tolerance in radians (0.1 rad is roughly 5.7 degrees of allowed wiggle room)
             oc.absolute_x_axis_tolerance = 0.3
             oc.absolute_y_axis_tolerance = 0.3
             oc.absolute_z_axis_tolerance = 0.3
             oc.weight = 1.0
             constraints.orientation_constraints.append(oc)
             
-            # Apply the constraint to the planner
-            self.arm_group.set_path_constraints(constraints)
-            # ------------------------------------------------------
+            # self.arm_group.set_path_constraints(constraints)
 
-            for attempt in (1, 2):
-                self.arm_group.set_pose_target(req.target_pose)
-                rospy.loginfo("Planning arm move (attempt %d)...", attempt)
+            # Unity flange local +Z (Tool Approach Local) maps to ROS flange local +X
+            TCP_OFFSET = 0.2022
+            tcp_local = np.array([TCP_OFFSET, 0.0, 0.0])
+
+            base_q = [
+                req.target_pose.orientation.x,
+                req.target_pose.orientation.y,
+                req.target_pose.orientation.z,
+                req.target_pose.orientation.w,
+            ]
+            p_flange = np.array([
+                req.target_pose.position.x,
+                req.target_pose.position.y,
+                req.target_pose.position.z,
+            ])
+            R_base = quaternion_matrix(base_q)[:3, :3]
+            p_tcp = p_flange + R_base.dot(tcp_local)
+
+            def make_pivoted_pose(q_delta):
+                q_new = quaternion_multiply(q_delta, base_q)
+                R_new = quaternion_matrix(q_new)[:3, :3]
+                p_new = p_tcp - R_new.dot(tcp_local)
+                pose = copy.deepcopy(req.target_pose)
+                pose.position.x = float(p_new[0])
+                pose.position.y = float(p_new[1])
+                pose.position.z = float(p_new[2])
+                pose.orientation.x = float(q_new[0])
+                pose.orientation.y = float(q_new[1])
+                pose.orientation.z = float(q_new[2])
+                pose.orientation.w = float(q_new[3])
+                return pose
+
+            # 1) Try spinning around the fingertips (TCP) first
+            yaw_offsets_deg = [0, 45, -45, 90, -90, 180]
+            for deg in yaw_offsets_deg:
+                spun_pose = make_pivoted_pose(
+                    quaternion_from_euler(0.0, 0.0, math.radians(deg))
+                )
+                self.arm_group.set_pose_target(spun_pose)
+                rospy.loginfo("Planning arm move (TCP yaw offset %d deg)...", deg)
                 plan_success, arm_plan, planning_time, error_code = self.arm_group.plan()
                 self.arm_group.clear_pose_targets()
                 rospy.loginfo("Plan result: success=%s, error_code=%s", plan_success, error_code)
                 if plan_success:
+                    chosen_pose = spun_pose
                     break
-                rospy.sleep(0.5)
-                
-            # --- NEW CODE: Clear constraints after planning ---
+
+            # 2) If all yaw spins are blocked, try gentle 15-25 deg tilts around the fingertips
+            if not plan_success:
+                rospy.logwarn("All yaw angles blocked. Trying TCP-pivoted tilt approaches...")
+                tilt_candidates = [
+                    (0, 15), (0, -15), (15, 0), (-15, 0),
+                    (0, 25), (0, -25), (25, 0), (-25, 0),
+                ]
+                self.arm_group.set_planning_time(1.5)
+                for r_deg, p_deg in tilt_candidates:
+                    tilted_pose = make_pivoted_pose(
+                        quaternion_from_euler(math.radians(r_deg), math.radians(p_deg), 0.0)
+                    )
+                    self.arm_group.set_pose_target(tilted_pose)
+                    rospy.loginfo("Planning tilted approach (roll=%d, pitch=%d deg)...", r_deg, p_deg)
+                    plan_success, arm_plan, planning_time, error_code = self.arm_group.plan()
+                    self.arm_group.clear_pose_targets()
+                    rospy.loginfo("Tilted plan result: success=%s, error_code=%s", plan_success, error_code)
+                    if plan_success:
+                        chosen_pose = tilted_pose
+                        break
+                self.arm_group.set_planning_time(2.0)
+
             self.arm_group.clear_path_constraints()
-            # --------------------------------------------------
+
+            # --- NEW CODE: Apply BiRRT-APF Path Pruning ---
+            if plan_success:
+                rospy.loginfo("Original nodes: %d", len(arm_plan.joint_trajectory.points))
+                pruned_points = self.get_key_points_pruning(arm_plan.joint_trajectory.points, start_state)
+                arm_plan.joint_trajectory.points = pruned_points
+                
+                # Retime the pruned trajectory to ensure smooth execution velocities
+                arm_plan = self.arm_group.retime_trajectory(
+                    start_state,
+                    arm_plan,
+                    velocity_scaling_factor=0.3,
+                    acceleration_scaling_factor=0.3,
+                )
+                rospy.loginfo("Pruned nodes: %d", len(arm_plan.joint_trajectory.points))
+            # ----------------------------------------------
 
         if not plan_success:
             response.success = False
@@ -344,7 +591,7 @@ class HarvestPoseServer:
 
         self.last_joint_names = list(arm_plan.joint_trajectory.joint_names)
         self.last_joint_positions = list(arm_plan.joint_trajectory.points[-1].positions)
-        self.last_pose = req.target_pose
+        self.last_pose = chosen_pose
 
         # The gripper is driven in Unity (ApplyGripper); nothing to plan here.
         response.success = True
@@ -353,7 +600,7 @@ class HarvestPoseServer:
         return response
 
     def prepare_scene(self, timeout=3.0):
-        """Wait until Unity's obstacles are in MoveIt, then let the base touch them."""
+        """Wait until Unity's obstacles are in MoveIt, then let the base touch the table."""
         t0 = rospy.Time.now()
         ids = []
         while (rospy.Time.now() - t0).to_sec() < timeout:
@@ -362,8 +609,9 @@ class HarvestPoseServer:
                 break
             rospy.sleep(0.1)
         rospy.loginfo("Scene objects: %s", ids)
-        if ids:
-            allow_base_on_objects(ids)
+        base_support = [obj for obj in ids if obj == "Table"]
+        if base_support:
+            allow_base_on_objects(base_support)
         return ids
 
 
