@@ -7,11 +7,25 @@ import math
 import geometry_msgs.msg
 import numpy as np
 import copy
-from moveit_msgs.msg import RobotState, PlanningScene, PlanningSceneComponents, AllowedCollisionEntry
-from moveit_msgs.srv import (GetPlanningScene, GetPlanningSceneRequest, ApplyPlanningScene,
-                             GetStateValidity, GetStateValidityRequest)
+from moveit_msgs.msg import (
+    RobotState,
+    PlanningScene,
+    PlanningSceneComponents,
+    AllowedCollisionEntry,
+    OrientationConstraint,
+    Constraints,
+    MoveItErrorCodes,
+)
+from moveit_msgs.srv import (
+    GetPlanningScene,
+    GetPlanningSceneRequest,
+    ApplyPlanningScene,
+    GetStateValidity,
+    GetStateValidityRequest,
+    GetPositionIK,
+    GetPositionIKRequest,
+)
 from ur10e_rg2_moveit.srv import HarvestPose, HarvestPoseResponse
-from moveit_msgs.msg import OrientationConstraint, Constraints 
 from trajectory_msgs.msg import JointTrajectoryPoint
 from tf.transformations import quaternion_from_euler, quaternion_multiply, quaternion_matrix
 
@@ -25,8 +39,28 @@ RESET_SENTINEL = -100.0
 # With 5 mm steps anything bigger than this is almost certainly an IK flip.
 MAX_JOINT_JUMP = 0.2
 
-# BASE_LINKS = ["base_link", "base_link_inertia", "base", "shoulder_link", "upper_arm_link", "forearm_link", "wrist_1_link", "wrist_2_link", "wrist_3_link"]
 BASE_LINKS = ["base_link", "base_link_inertia", "base"]
+
+ARM_JOINT_NAMES = [
+    "shoulder_pan_joint",
+    "shoulder_lift_joint",
+    "elbow_joint",
+    "wrist_1_joint",
+    "wrist_2_joint",
+    "wrist_3_joint",
+]
+
+JOINT_SPIN_WEIGHTS = {
+    "shoulder_pan_joint": 1.4,
+    "shoulder_lift_joint": 1.0,
+    "elbow_joint": 1.0,
+    "wrist_1_joint": 1.2,
+    "wrist_2_joint": 1.2,
+    "wrist_3_joint": 1.5,
+}
+
+ANGLE_TIEBREAKER_WEIGHT = 0.008
+
 
 def normalize_joint_state(robot_state):
     """Ensure joint_state.position matches joint_state.name length (avoids 12 vs 6 errors)."""
@@ -36,6 +70,7 @@ def normalize_joint_state(robot_state):
         pos_map = {n: p for n, p in zip(names, positions)}
         robot_state.joint_state.position = [pos_map.get(n, 0.0) for n in names]
     return robot_state
+
 
 def pose_distance(p1, p2):
     return math.sqrt(
@@ -51,6 +86,33 @@ def max_joint_jump(traj):
          for p0, p1 in zip(pts, pts[1:])),
         default=0.0,
     )
+
+
+def compute_ik_spin_cost(start_arm_map, goal_arm_map, angle_deg=0.0):
+    """Lower-bound spin cost from direct weighted joint distance between start and IK goal."""
+    joint_travel = 0.0
+    for jname in ARM_JOINT_NAMES:
+        q0 = start_arm_map.get(jname, 0.0)
+        q1 = goal_arm_map.get(jname, 0.0)
+        joint_travel += JOINT_SPIN_WEIGHTS.get(jname, 1.0) * abs(q1 - q0)
+    return joint_travel + ANGLE_TIEBREAKER_WEIGHT * abs(angle_deg)
+
+
+def compute_spin_cost(traj, angle_deg=0.0):
+    """Score a trajectory by weighted joint rotation (lower = smoother, less spinning)."""
+    pts = traj.joint_trajectory.points
+    if len(pts) == 0:
+        return float("inf")
+    if len(pts) == 1:
+        return ANGLE_TIEBREAKER_WEIGHT * abs(angle_deg)
+
+    names = traj.joint_trajectory.joint_names
+    joint_travel = 0.0
+    for p0, p1 in zip(pts, pts[1:]):
+        for jname, q0, q1 in zip(names, p0.positions, p1.positions):
+            joint_travel += JOINT_SPIN_WEIGHTS.get(jname, 1.0) * abs(q1 - q0)
+
+    return joint_travel + ANGLE_TIEBREAKER_WEIGHT * abs(angle_deg)
 
 
 def set_allowed(acm, a, b, allowed=True):
@@ -127,17 +189,13 @@ class HarvestPoseServer:
         normalize_joint_state(base_st)
 
         name_to_idx = {n: idx for idx, n in enumerate(base_st.joint_state.name)}
-        arm_joint_names = [
-            "shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",
-            "wrist_1_joint", "wrist_2_joint", "wrist_3_joint"
-        ]
 
         for i in range(1, steps + 1):
             interpolated_q = q1_np + (q2_np - q1_np) * (i / float(steps))
 
             st = copy.deepcopy(base_st)
             positions = list(st.joint_state.position)
-            for jname, val in zip(arm_joint_names, interpolated_q):
+            for jname, val in zip(ARM_JOINT_NAMES, interpolated_q):
                 if jname in name_to_idx:
                     positions[name_to_idx[jname]] = float(val)
             st.joint_state.position = positions
@@ -167,7 +225,7 @@ class HarvestPoseServer:
 
         # Extract joint positions from the MoveIt trajectory points
         path = [list(pt.positions) for pt in trajectory_points]
-        
+
         keypoints = [path[-1]]  # Start from x_goal
         x1_idx = len(path) - 1
         x2_idx = x1_idx
@@ -185,8 +243,8 @@ class HarvestPoseServer:
             else:
                 x2_idx -= 1
 
-        keypoints.append(path[0]) # Add x_init
-        keypoints.reverse() # Reverse to go from start to goal
+        keypoints.append(path[0])  # Add x_init
+        keypoints.reverse()  # Reverse to go from start to goal
 
         # Reconstruct trajectory messages from the pruned joint configurations
         pruned_trajectory = []
@@ -194,7 +252,7 @@ class HarvestPoseServer:
             pt = JointTrajectoryPoint()
             pt.positions = q
             # Time constraints will need recalculating; simplified here
-            pt.time_from_start = rospy.Duration(i * 0.5) 
+            pt.time_from_start = rospy.Duration(i * 0.5)
             pruned_trajectory.append(pt)
 
         return pruned_trajectory
@@ -204,12 +262,11 @@ class HarvestPoseServer:
 
         self.arm_group = moveit_commander.MoveGroupCommander("arm_group")
         self.arm_group.set_planner_id("RRTConnect")
-        self.arm_group.set_planning_time(2.0)
+        self.arm_group.set_planning_time(1.0)
         self.arm_group.set_num_planning_attempts(5)
         self.arm_group.set_max_velocity_scaling_factor(0.3)
         self.arm_group.set_max_acceleration_scaling_factor(0.3)
         self.scene = moveit_commander.PlanningSceneInterface()
-        
 
         self.last_joint_names = None
         self.last_joint_positions = None
@@ -218,13 +275,52 @@ class HarvestPoseServer:
 
         rospy.loginfo("Waiting for /check_state_validity service...")
         rospy.wait_for_service("/check_state_validity", timeout=5.0)
-        self.state_validity_srv = rospy.ServiceProxy("/check_state_validity", GetStateValidity, persistent=True)
+        self.state_validity_srv = rospy.ServiceProxy(
+            "/check_state_validity", GetStateValidity, persistent=True
+        )
+
+        rospy.loginfo("Waiting for /compute_ik service...")
+        rospy.wait_for_service("/compute_ik", timeout=5.0)
+        self.ik_srv = rospy.ServiceProxy(
+            "/compute_ik", GetPositionIK, persistent=True
+        )
 
         self.service = rospy.Service(
             "harvest_pose", HarvestPose, self.handle_request
         )
         rospy.loginfo("HarvestPose service ready.")
 
+    def solve_ik_for_pose(self, candidate_pose, start_state, timeout_sec=0.05):
+        """Compute a collision-free IK solution seeded from start_state."""
+        seed_state = copy.deepcopy(start_state)
+        normalize_joint_state(seed_state)
+
+        ps = geometry_msgs.msg.PoseStamped()
+        ps.header.frame_id = self.arm_group.get_planning_frame()
+        ps.header.stamp = rospy.Time.now()
+        ps.pose = candidate_pose
+
+        ik_req = GetPositionIKRequest()
+        ik_req.ik_request.group_name = "arm_group"
+        ik_req.ik_request.robot_state = seed_state
+        ik_req.ik_request.avoid_collisions = True
+        ik_req.ik_request.ik_link_name = self.arm_group.get_end_effector_link()
+        ik_req.ik_request.pose_stamped = ps
+        ik_req.ik_request.timeout = rospy.Duration(timeout_sec)
+
+        try:
+            res = self.ik_srv(ik_req)
+        except rospy.ServiceException as e:
+            rospy.logwarn("IK service call failed: %s", e)
+            return None
+
+        if res.error_code.val != MoveItErrorCodes.SUCCESS:
+            return None
+
+        sol_map = dict(zip(res.solution.joint_state.name, res.solution.joint_state.position))
+        if not all(j in sol_map for j in ARM_JOINT_NAMES):
+            return None
+        return {j: float(sol_map[j]) for j in ARM_JOINT_NAMES}
 
     def make_tracked_start_state(self):
         """Current robot state, with the arm joints overridden by the tracked values."""
@@ -342,7 +438,7 @@ class HarvestPoseServer:
         RETURN_HOME_SENTINEL = -50.0
         if req.gripper_position <= RETURN_HOME_SENTINEL and req.gripper_position > RESET_SENTINEL:
             rospy.loginfo("Commanded to return home and fold flat.")
-            
+
             if self.last_joint_positions is not None:
                 start_state = self.make_tracked_start_state()
                 self.arm_group.set_start_state(start_state)
@@ -357,9 +453,9 @@ class HarvestPoseServer:
                     folded_target['shoulder_lift_joint'] = 0.0
                 if 'wrist_1_joint' in folded_target:
                     folded_target['wrist_1_joint'] = 0.0
-                
+
                 self.arm_group.set_joint_value_target(folded_target)
-                
+
                 plan_success = False
                 arm_plan = None
                 for attempt in (1, 2):
@@ -367,16 +463,16 @@ class HarvestPoseServer:
                     if plan_success:
                         break
                     rospy.sleep(0.5)
-                
+
                 self.arm_group.clear_pose_targets()
-                
+
                 if plan_success:
                     pruned_points = self.get_key_points_pruning(arm_plan.joint_trajectory.points, start_state)
                     arm_plan.joint_trajectory.points = pruned_points
                     arm_plan = self.arm_group.retime_trajectory(
                         start_state, arm_plan, velocity_scaling_factor=0.3, acceleration_scaling_factor=0.3
                     )
-                    
+
                     response.trajectory = arm_plan.joint_trajectory
                     self.last_joint_names = list(arm_plan.joint_trajectory.joint_names)
                     self.last_joint_positions = list(arm_plan.joint_trajectory.points[-1].positions)
@@ -394,7 +490,7 @@ class HarvestPoseServer:
                 return response
 
         # =========================================================
-        # 2. EVERYTHING BELOW IS 100% ORIGINAL, UNTOUCHED LOGIC
+        # 2. MAIN PLANNING LOGIC
         # =========================================================
         if self.last_joint_positions is not None:
             start_state = self.make_tracked_start_state()
@@ -404,32 +500,34 @@ class HarvestPoseServer:
         else:
             self.arm_group.set_start_state_to_current_state()
             start_state = self.arm_group.get_current_state()
+            normalize_joint_state(start_state)
             start_pos = self.arm_group.get_current_pose().pose.position
-            
+
             names = list(start_state.joint_state.name)
             positions = list(start_state.joint_state.position)
-            
+
             # Check if joints are stuck flat at 0.0 (WSL sync drop)
             if all(abs(p) < 0.01 for p in positions[:4]):
                 rospy.logwarn("WSL dropped connection. Forcing upright start state.")
-                
+
                 # Safely set joints by exact name to avoid gripper conflicts
                 if 'shoulder_lift_joint' in names:
                     positions[names.index('shoulder_lift_joint')] = -1.5708
                 if 'wrist_1_joint' in names:
                     positions[names.index('wrist_1_joint')] = -1.5708
-                    
+
                 start_state.joint_state.position = positions
                 self.arm_group.set_start_state(start_state)
-                
+
                 # Force a large starting distance so MoveIt correctly defaults to the RRTConnect planner
-                start_pos.x += 1.0 
-                
+                start_pos.x += 1.0
+
             rospy.loginfo("Planning from initial state.")
-            
+
             # Save the exact UR10e arm joints silently in the background
-            ur10e_joints = ['shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint', 'wrist_1_joint', 'wrist_2_joint', 'wrist_3_joint']
-            self.original_joint_positions = {n: p for n, p in zip(names, positions) if n in ur10e_joints}
+            self.original_joint_positions = {
+                n: p for n, p in zip(names, positions) if n in ARM_JOINT_NAMES
+            }
 
         dist = pose_distance(start_pos, req.target_pose.position)
         rospy.loginfo("Move distance: %.3fm", dist)
@@ -471,20 +569,20 @@ class HarvestPoseServer:
             )
             plan_success = True
         else:
-            rospy.logwarn("Straight line not possible (%.2f), falling back to RRTConnect (Bi-RRT).", fraction)
-            
+            rospy.logwarn("Straight line not possible (%.2f), falling back to IK-first RRTConnect (Bi-RRT).", fraction)
+
             constraints = Constraints()
             oc = OrientationConstraint()
             oc.header.frame_id = self.arm_group.get_planning_frame()
             oc.link_name = self.arm_group.get_end_effector_link()
             oc.orientation = req.target_pose.orientation
-            
+
             oc.absolute_x_axis_tolerance = 0.3
             oc.absolute_y_axis_tolerance = 0.3
             oc.absolute_z_axis_tolerance = 0.3
             oc.weight = 1.0
             constraints.orientation_constraints.append(oc)
-            
+
             # self.arm_group.set_path_constraints(constraints)
 
             # Unity flange local +Z (Tool Approach Local) maps to ROS flange local +X
@@ -519,60 +617,150 @@ class HarvestPoseServer:
                 pose.orientation.w = float(q_new[3])
                 return pose
 
-            # 1) Try spinning around the fingertips (TCP) first
-            yaw_offsets_deg = [0, 45, -45, 90, -90, 180]
-            for deg in yaw_offsets_deg:
-                spun_pose = make_pivoted_pose(
-                    quaternion_from_euler(0.0, 0.0, math.radians(deg))
-                )
-                self.arm_group.set_pose_target(spun_pose)
-                rospy.loginfo("Planning arm move (TCP yaw offset %d deg)...", deg)
-                plan_success, arm_plan, planning_time, error_code = self.arm_group.plan()
-                self.arm_group.clear_pose_targets()
-                rospy.loginfo("Plan result: success=%s, error_code=%s", plan_success, error_code)
-                if plan_success:
-                    chosen_pose = spun_pose
-                    break
+            normalize_joint_state(start_state)
+            start_js_map = dict(zip(start_state.joint_state.name, start_state.joint_state.position))
+            start_arm_map = {j: float(start_js_map.get(j, 0.0)) for j in ARM_JOINT_NAMES}
 
-            # 2) If all yaw spins are blocked, try gentle 15-25 deg tilts around the fingertips
-            if not plan_success:
-                rospy.logwarn("All yaw angles blocked. Trying TCP-pivoted tilt approaches...")
+            def rank_candidates_by_ik(candidate_specs, group_label):
+                """Solve collision-free IK for every angle and sort by lowest joint spin."""
+                ranked = []
+                for label, cand_pose, angle_deg in candidate_specs:
+                    goal_arm_map = self.solve_ik_for_pose(cand_pose, start_state, timeout_sec=0.05)
+                    if goal_arm_map is None:
+                        continue
+                    ik_cost = compute_ik_spin_cost(start_arm_map, goal_arm_map, angle_deg)
+                    ranked.append((ik_cost, label, cand_pose, goal_arm_map, angle_deg))
+
+                ranked.sort(key=lambda item: item[0])
+                if ranked:
+                    top_preview = ", ".join(
+                        "{}: {:.2f}".format(lbl, cost) for cost, lbl, _, _, _ in ranked[:3]
+                    )
+                    rospy.loginfo(
+                        "[IK-First] %s: %d/%d angles reachable. Top IK spin costs -> %s",
+                        group_label, len(ranked), len(candidate_specs), top_preview,
+                    )
+                else:
+                    rospy.logwarn(
+                        "[IK-First] %s: 0/%d angles had collision-free IK.",
+                        group_label, len(candidate_specs),
+                    )
+                return ranked
+
+            def plan_ranked_candidates(ranked_candidates):
+                """Plan RRTConnect + pruning in sorted IK order with lower-bound early exit."""
+                MAX_CANDIDATES_TO_TRY = 6
+                MAX_VALID_PLANS = 3
+                NEAR_OPTIMAL_RATIO = 1.15
+
+                best_plan = None
+                best_pose = req.target_pose
+                best_cost = float("inf")
+                best_label = None
+                last_err = MoveItErrorCodes.NO_IK_SOLUTION
+                valid_plans = 0
+
+                for idx, (ik_cost, label, cand_pose, goal_arm_map, angle_deg) in enumerate(
+                    ranked_candidates[:MAX_CANDIDATES_TO_TRY]
+                ):
+                    # Lower-bound branch-and-bound: no remaining candidate can beat best_cost
+                    if best_plan is not None and ik_cost >= best_cost:
+                        rospy.loginfo(
+                            "[IK-First] Stopping early: next IK lower bound (%.2f) >= best path cost (%.2f).",
+                            ik_cost, best_cost,
+                        )
+                        break
+
+                    self.arm_group.set_planning_time(0.6 if idx == 0 else 0.4)
+                    self.arm_group.set_joint_value_target(goal_arm_map)
+                    rospy.loginfo(
+                        "[IK-First] Planning to %s (ik_cost=%.2f)...", label, ik_cost
+                    )
+                    ok, plan, _, err = self.arm_group.plan()
+                    self.arm_group.clear_pose_targets()
+                    last_err = err
+
+                    if not ok or not plan.joint_trajectory.points:
+                        rospy.loginfo("[IK-First] %s planning failed (error_code=%s).", label, err)
+                        continue
+
+                    pruned_pts = self.get_key_points_pruning(
+                        plan.joint_trajectory.points, start_state
+                    )
+                    plan.joint_trajectory.points = pruned_pts
+                    plan = self.arm_group.retime_trajectory(
+                        start_state,
+                        plan,
+                        velocity_scaling_factor=0.3,
+                        acceleration_scaling_factor=0.3,
+                    )
+                    if not plan.joint_trajectory.points:
+                        continue
+
+                    traj_cost = compute_spin_cost(plan, angle_deg)
+                    valid_plans += 1
+                    rospy.loginfo(
+                        "[IK-First] %s planned OK: traj_cost=%.2f (ik_cost=%.2f, %d waypoints).",
+                        label, traj_cost, ik_cost, len(plan.joint_trajectory.points),
+                    )
+
+                    if traj_cost < best_cost:
+                        best_cost = traj_cost
+                        best_plan = plan
+                        best_pose = cand_pose
+                        best_label = label
+
+                    # If the pruned trajectory is already near straight-line joint distance, stop now
+                    if best_cost <= ik_cost * NEAR_OPTIMAL_RATIO or valid_plans >= MAX_VALID_PLANS:
+                        break
+
+                return best_plan, best_pose, best_cost, best_label, last_err
+
+            # 1) Evaluate IK across ALL 14 yaw angles first, then plan from best to worst
+            yaw_offsets_deg = [0, 15, -15, 30, -30, 45, -45, 60, -60, 90, -90, 135, -135, 180]
+            yaw_specs = [
+                (
+                    "yaw={}deg".format(deg),
+                    make_pivoted_pose(quaternion_from_euler(0.0, 0.0, math.radians(deg))),
+                    deg,
+                )
+                for deg in yaw_offsets_deg
+            ]
+            ranked_yaw = rank_candidates_by_ik(yaw_specs, "Yaw")
+            best_plan, best_pose, best_cost, best_label, error_code = plan_ranked_candidates(ranked_yaw)
+
+            # 2) Only if all yaw angles fail IK or planning, evaluate ALL 12 gentle tilts
+            if best_plan is None:
+                rospy.logwarn("All yaw angles blocked. Evaluating IK across TCP-pivoted tilt approaches...")
                 tilt_candidates = [
-                    (0, 15), (0, -15), (15, 0), (-15, 0),
+                    (0, 10), (0, -10), (10, 0), (-10, 0),
+                    (0, 18), (0, -18), (18, 0), (-18, 0),
                     (0, 25), (0, -25), (25, 0), (-25, 0),
                 ]
-                self.arm_group.set_planning_time(1.5)
-                for r_deg, p_deg in tilt_candidates:
-                    tilted_pose = make_pivoted_pose(
-                        quaternion_from_euler(math.radians(r_deg), math.radians(p_deg), 0.0)
+                tilt_specs = [
+                    (
+                        "tilt=({},{})deg".format(r_deg, p_deg),
+                        make_pivoted_pose(
+                            quaternion_from_euler(math.radians(r_deg), math.radians(p_deg), 0.0)
+                        ),
+                        math.hypot(r_deg, p_deg),
                     )
-                    self.arm_group.set_pose_target(tilted_pose)
-                    rospy.loginfo("Planning tilted approach (roll=%d, pitch=%d deg)...", r_deg, p_deg)
-                    plan_success, arm_plan, planning_time, error_code = self.arm_group.plan()
-                    self.arm_group.clear_pose_targets()
-                    rospy.loginfo("Tilted plan result: success=%s, error_code=%s", plan_success, error_code)
-                    if plan_success:
-                        chosen_pose = tilted_pose
-                        break
-                self.arm_group.set_planning_time(2.0)
+                    for r_deg, p_deg in tilt_candidates
+                ]
+                ranked_tilts = rank_candidates_by_ik(tilt_specs, "Tilt")
+                best_plan, best_pose, best_cost, best_label, error_code = plan_ranked_candidates(ranked_tilts)
 
+            self.arm_group.set_planning_time(1.0)
             self.arm_group.clear_path_constraints()
 
-            # --- NEW CODE: Apply BiRRT-APF Path Pruning ---
-            if plan_success:
-                rospy.loginfo("Original nodes: %d", len(arm_plan.joint_trajectory.points))
-                pruned_points = self.get_key_points_pruning(arm_plan.joint_trajectory.points, start_state)
-                arm_plan.joint_trajectory.points = pruned_points
-                
-                # Retime the pruned trajectory to ensure smooth execution velocities
-                arm_plan = self.arm_group.retime_trajectory(
-                    start_state,
-                    arm_plan,
-                    velocity_scaling_factor=0.3,
-                    acceleration_scaling_factor=0.3,
+            if best_plan is not None:
+                plan_success = True
+                arm_plan = best_plan
+                chosen_pose = best_pose
+                rospy.loginfo(
+                    "Selected %s with spin_cost=%.2f (%d waypoints).",
+                    best_label, best_cost, len(arm_plan.joint_trajectory.points),
                 )
-                rospy.loginfo("Pruned nodes: %d", len(arm_plan.joint_trajectory.points))
-            # ----------------------------------------------
 
         if not plan_success:
             response.success = False

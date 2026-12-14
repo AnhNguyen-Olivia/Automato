@@ -1,0 +1,201 @@
+version,scenario_id,tier,trial,success,planning_time_s,total_joint_path_rad,wrist_spin_deg,wrist3_spin_deg,max_single_joint_deg,num_waypoints,message
+V2,1,offset_clutter,1,True,0.5589,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,2,True,0.264,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,3,True,0.2802,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,4,True,0.3304,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,5,True,0.2742,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,6,True,0.2631,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,7,True,0.2831,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,8,True,0.2746,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,9,True,0.3033,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,1,offset_clutter,10,True,0.3589,12.9524,421.04,180.0,180.0,240,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,1,True,0.275,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,2,True,0.2907,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,3,True,0.2651,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,4,True,0.3631,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,5,True,0.2745,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,6,True,0.2582,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,7,True,0.3217,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,8,True,0.3561,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,9,True,0.2691,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,2,offset_clutter,10,True,0.2872,12.0969,404.52,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,1,True,0.2771,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,2,True,0.2539,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,3,True,0.2759,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,4,True,0.2777,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,5,True,0.2754,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,6,True,0.2664,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,7,True,0.2687,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,8,True,0.2889,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,9,True,0.277,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,3,offset_clutter,10,True,0.2715,12.4721,407.35,180.0,180.69,246,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,1,True,4.2035,16.6369,521.5,14.68,301.13,3,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,2,True,6.8371,16.2973,469.91,344.95,344.95,4,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,3,True,4.4962,16.6128,720.92,179.96,352.07,3,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,4,True,3.5253,14.2945,349.07,179.72,322.92,4,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,5,True,6.7492,15.5216,419.99,165.02,313.12,3,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,6,True,2.0207,14.8761,649.3,180.0,313.17,4,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,7,True,2.201,14.4669,373.39,0.82,313.12,3,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,8,True,2.6448,17.2459,649.19,179.92,313.1,3,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,9,True,4.5414,16.2155,744.99,180.13,352.04,2,Arm plan OK (gripper handled in Unity).
+V2,4,offset_clutter,10,True,3.9535,13.6076,585.17,57.35,419.09,3,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,1,True,0.3393,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,2,True,0.3556,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,3,True,0.3502,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,4,True,0.2587,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,5,True,0.2679,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,6,True,0.2961,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,7,True,0.3796,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,8,True,0.2825,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,9,True,0.3625,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,5,offset_clutter,10,True,0.3919,11.7436,394.11,180.0,180.0,230,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,1,True,4.9196,16.7254,509.52,72.59,410.76,3,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,2,True,5.9325,21.1853,740.48,179.43,354.87,6,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,3,True,4.6254,10.9933,463.91,359.91,359.91,2,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,4,True,2.4597,10.1887,390.59,179.37,206.1,2,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,5,True,4.2504,13.22,572.58,139.75,354.9,3,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,6,True,5.2913,18.0449,540.87,61.6,319.86,4,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,7,True,2.5309,10.2053,391.49,179.83,206.51,2,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,8,True,2.2894,9.2646,337.5,179.46,179.46,2,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,9,True,2.8951,4.712,104.03,0.08,84.08,2,Arm plan OK (gripper handled in Unity).
+V2,6,front_blocked,10,True,4.0211,19.577,661.73,5.67,345.31,5,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,1,False,9.0753,,,,,0,Arm planning failed (error_code=val: -6).
+V2,7,front_blocked,2,True,9.6637,22.8286,1061.63,134.02,520.39,4,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,3,True,3.061,8.5858,313.71,12.17,301.27,2,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,4,True,3.335,16.4915,404.62,186.59,315.28,3,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,5,True,4.354,19.0754,441.61,24.37,355.81,3,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,6,True,1.9791,9.1377,302.71,83.85,172.1,3,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,7,True,5.3986,30.5348,1117.68,359.74,406.87,4,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,8,True,4.2493,20.1685,667.1,310.73,315.27,3,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,9,True,4.2535,18.6582,854.12,359.9,407.18,3,Arm plan OK (gripper handled in Unity).
+V2,7,front_blocked,10,True,3.9519,16.954,782.51,24.17,407.27,5,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,1,True,4.2679,15.6572,688.27,180.4,352.25,2,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,2,True,2.7731,9.6486,344.04,180.11,180.11,2,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,3,False,9.1586,,,,,0,Arm planning failed (error_code=val: -6).
+V2,8,front_blocked,4,True,2.8943,9.6433,343.72,179.65,179.65,2,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,5,True,2.5578,9.6449,343.81,180.14,180.14,2,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,6,True,2.6138,10.4724,391.2,179.71,203.65,2,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,7,True,4.3064,19.8496,608.8,179.64,307.2,3,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,8,True,3.5784,17.2419,455.22,196.84,328.38,3,Arm plan OK (gripper handled in Unity).
+V2,8,front_blocked,9,False,9.1278,,,,,0,Arm planning failed (error_code=val: -6).
+V2,8,front_blocked,10,False,9.1522,,,,,0,Arm planning failed (error_code=val: -6).
+V2,9,front_blocked,1,True,4.099,9.8503,369.72,204.45,204.45,4,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,2,True,4.0169,16.0556,709.31,359.15,359.15,3,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,3,True,6.5552,21.2045,744.11,180.74,356.9,4,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,4,True,2.2889,11.4051,458.54,178.94,178.94,3,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,5,True,6.2423,23.3117,846.51,359.79,359.79,3,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,6,True,2.9333,10.4656,404.85,180.06,207.17,3,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,7,True,3.5129,18.1898,571.14,179.12,318.08,4,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,8,False,9.1912,,,,,0,Arm planning failed (error_code=val: -6).
+V2,9,front_blocked,9,True,2.232,4.3327,63.32,0.26,123.0,2,Arm plan OK (gripper handled in Unity).
+V2,9,front_blocked,10,False,9.1405,,,,,0,Arm planning failed (error_code=val: -6).
+V2,10,front_blocked,1,True,2.997,10.1327,337.87,179.03,179.03,3,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,2,True,2.5864,6.2891,170.05,62.21,116.07,3,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,3,True,4.6339,22.6938,796.19,28.46,416.04,5,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,4,True,5.8916,22.6415,1109.82,359.92,421.94,4,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,5,True,2.7146,10.5006,424.76,359.88,359.88,2,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,6,True,5.2158,25.6903,866.9,179.62,351.63,3,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,7,True,3.6958,16.0711,742.32,83.3,356.51,4,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,8,True,4.8002,15.5568,684.82,179.74,351.65,2,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,9,True,2.8694,10.0289,134.75,12.21,306.67,6,Arm plan OK (gripper handled in Unity).
+V2,10,front_blocked,10,True,7.4166,21.3962,843.59,359.97,359.97,2,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,1,True,2.3145,5.6357,125.74,45.55,124.71,4,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,2,True,4.3636,21.1049,719.62,179.83,339.8,6,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,3,False,9.1105,,,,,0,Arm planning failed (error_code=val: -6).
+V2,11,front_blocked,4,True,3.1558,15.1397,552.76,69.2,339.82,3,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,5,True,3.0394,4.7147,108.44,0.1,79.42,2,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,6,True,3.7983,10.9544,196.8,55.51,314.57,4,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,7,True,2.6826,4.872,82.89,9.31,124.78,3,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,8,False,9.1203,,,,,0,Arm planning failed (error_code=val: -6).
+V2,11,front_blocked,9,True,4.2279,18.2802,751.51,251.8,339.83,3,Arm plan OK (gripper handled in Unity).
+V2,11,front_blocked,10,True,5.2643,15.7905,679.51,179.94,339.81,4,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,1,True,2.3714,12.9889,486.41,180.07,180.07,3,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,2,True,3.142,9.5372,357.09,179.59,179.59,4,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,3,True,3.6885,14.2147,500.62,179.4,179.4,3,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,4,True,6.3264,19.6571,702.75,359.97,359.97,3,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,5,True,3.3122,10.2099,391.98,179.33,211.13,2,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,6,True,4.1096,16.9522,790.09,359.82,421.58,5,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,7,True,3.2345,15.2448,684.23,179.29,355.5,3,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,8,False,9.1527,,,,,0,Arm planning failed (error_code=val: -6).
+V2,12,front_blocked,9,True,2.2211,10.8816,159.66,17.08,319.49,3,Arm plan OK (gripper handled in Unity).
+V2,12,front_blocked,10,True,2.7835,13.2998,498.33,4.94,420.97,3,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,1,True,6.1199,23.9013,897.13,179.99,361.82,6,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,2,True,4.1937,21.1554,729.11,178.61,358.16,4,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,3,True,3.5691,15.5658,416.76,98.18,319.71,3,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,4,True,2.9445,13.3895,232.17,111.01,316.78,5,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,5,True,5.4462,21.5626,701.79,178.46,358.16,3,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,6,True,4.1593,17.0897,723.33,47.71,361.82,4,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,7,True,2.0879,9.7324,348.12,178.97,178.97,4,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,8,True,1.6876,3.9253,46.98,1.56,131.04,2,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,9,True,3.1535,16.4302,731.63,179.61,358.18,3,Arm plan OK (gripper handled in Unity).
+V2,13,front_blocked,10,True,5.4814,24.6609,847.86,201.52,358.19,3,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,1,True,4.2279,24.3709,854.57,179.72,349.21,9,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,2,True,2.5326,9.9137,351.46,179.68,179.68,2,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,3,True,1.9999,4.3019,59.53,0.16,125.77,2,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,4,True,2.9341,9.9088,351.14,179.77,179.77,2,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,5,True,2.6841,14.253,351.53,179.75,304.27,4,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,6,True,3.6453,16.8203,432.04,179.3,319.53,3,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,7,True,2.387,9.908,351.07,179.69,179.69,2,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,8,True,2.5484,13.1236,304.26,154.81,304.26,3,Arm plan OK (gripper handled in Unity).
+V2,14,front_blocked,9,False,9.0891,,,,,0,Arm planning failed (error_code=val: -6).
+V2,14,front_blocked,10,True,4.5629,21.2489,776.29,17.93,409.09,4,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,1,True,7.2434,26.5485,1021.79,612.61,612.61,3,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,2,True,6.9401,21.5955,851.93,359.81,359.81,2,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,3,True,3.5626,20.4407,650.08,362.03,362.03,3,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,4,False,9.0907,,,,,0,Arm planning failed (error_code=val: -6).
+V2,15,front_blocked,5,True,2.4775,11.8451,237.45,49.21,307.84,3,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,6,True,2.7925,11.3026,413.87,179.36,201.04,3,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,7,True,3.8754,15.2498,432.58,359.77,359.77,3,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,8,False,9.1675,,,,,0,Arm planning failed (error_code=val: -6).
+V2,15,front_blocked,9,True,4.1078,15.5792,393.7,218.97,307.84,3,Arm plan OK (gripper handled in Unity).
+V2,15,front_blocked,10,True,3.521,10.4673,414.26,0.24,406.92,2,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,1,False,9.2153,,,,,0,Arm planning failed (error_code=val: -6).
+V2,16,tight_corridor,2,True,6.2161,18.9931,686.95,359.99,359.99,3,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,3,True,1.6765,4.7912,77.45,0.5,118.08,4,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,4,True,2.4278,10.6682,430.09,25.28,344.73,5,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,5,True,4.4766,24.8152,876.87,200.25,344.78,6,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,6,True,3.0059,17.0899,736.23,179.81,344.77,5,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,7,True,4.476,6.2832,184.0,0.06,108.51,2,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,8,True,3.0668,14.6765,584.35,179.78,211.66,3,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,9,True,4.7646,24.4376,834.11,69.33,420.02,5,Arm plan OK (gripper handled in Unity).
+V2,16,tight_corridor,10,True,6.4167,22.2519,788.39,227.95,348.47,4,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,1,True,2.5726,10.4867,423.9,14.16,356.92,4,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,2,True,5.658,26.0309,1008.98,456.28,456.28,6,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,3,True,6.2943,24.7103,977.0,359.84,421.77,4,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,4,True,3.9957,15.6468,410.05,179.97,324.1,5,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,5,True,3.9748,18.8894,606.69,179.87,266.6,3,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,6,True,4.559,20.5862,699.15,179.21,356.89,4,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,7,True,4.7302,16.3834,734.55,180.49,356.82,3,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,8,True,4.7665,17.06,711.59,179.55,356.84,3,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,9,True,5.9282,16.7339,581.21,359.8,359.8,3,Arm plan OK (gripper handled in Unity).
+V2,17,tight_corridor,10,True,3.9288,21.5229,1048.33,280.22,411.25,4,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,1,True,4.235,22.8145,809.08,336.04,336.04,5,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,2,True,3.7968,10.8256,426.67,176.16,215.52,3,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,3,True,4.8345,21.5529,944.34,359.78,416.09,3,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,4,True,4.9916,27.9307,919.27,252.0,348.28,6,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,5,False,9.0894,,,,,0,Arm planning failed (error_code=val: -6).
+V2,18,tight_corridor,6,True,6.8286,29.3471,1216.22,158.24,641.41,3,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,7,True,2.5512,13.1148,499.74,179.78,208.75,3,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,8,True,3.914,8.1689,256.66,7.17,185.25,4,Arm plan OK (gripper handled in Unity).
+V2,18,tight_corridor,9,False,9.1238,,,,,0,Arm planning failed (error_code=val: -6).
+V2,18,tight_corridor,10,True,3.1767,8.6509,284.18,35.86,185.17,3,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,1,False,9.0913,,,,,0,Arm planning failed (error_code=val: -6).
+V2,19,tight_corridor,2,True,2.5573,11.1351,463.42,39.55,359.78,3,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,3,True,4.9597,21.9787,685.97,152.71,354.76,3,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,4,True,2.8045,9.842,357.64,169.12,169.12,5,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,5,True,2.3729,11.067,419.05,169.79,194.15,4,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,6,False,9.0664,,,,,0,Arm planning failed (error_code=val: -6).
+V2,19,tight_corridor,7,True,3.1911,16.7671,667.79,356.06,356.06,5,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,8,True,3.3043,13.7052,193.61,41.01,361.61,4,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,9,True,2.6244,11.7419,453.91,187.84,187.84,3,Arm plan OK (gripper handled in Unity).
+V2,19,tight_corridor,10,True,6.0772,17.1429,769.95,347.91,359.8,5,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,1,False,9.1241,,,,,0,Arm planning failed (error_code=val: -6).
+V2,20,tight_corridor,2,True,2.5134,12.8232,467.35,253.51,253.51,7,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,3,False,9.1192,,,,,0,Arm planning failed (error_code=val: -6).
+V2,20,tight_corridor,4,True,3.5937,18.7258,733.84,180.41,352.96,3,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,5,True,5.5336,27.7364,1001.16,223.81,424.39,5,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,6,False,9.0954,,,,,0,Arm planning failed (error_code=val: -6).
+V2,20,tight_corridor,7,True,4.0095,28.422,1122.52,359.76,409.73,5,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,8,True,3.4758,15.8485,692.12,179.93,352.96,6,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,9,True,2.7968,20.3766,819.68,57.14,409.52,4,Arm plan OK (gripper handled in Unity).
+V2,20,tight_corridor,10,True,3.0672,16.9783,505.47,359.97,359.97,4,Arm plan OK (gripper handled in Unity).
