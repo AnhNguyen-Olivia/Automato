@@ -1,5 +1,5 @@
 sceneSetups:
-- path: Assets/TestingConnection.unity
+- path: Assets/Scenes/TestingConnection.unity
   isLoaded: 1
   isActive: 1
   isSubScene: 0
