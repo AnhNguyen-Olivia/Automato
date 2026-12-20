@@ -21,6 +21,15 @@ public class PlanningSceneSync : MonoBehaviour
     public float margin = 0.02f;
     public List<BoxCollider> obstacles = new List<BoxCollider>();
 
+    [Header("Dynamic Sphere Obstacles (MoveIt + RViz)")]
+    [Tooltip("Drag your flying SphereCollider(s) here.")]
+    public List<SphereCollider> dynamicSpheres = new List<SphereCollider>();
+    [Tooltip("Extra radius buffer (metres) for moving obstacles so RRT keeps a wider margin.")]
+    public float dynamicSphereMargin = 0.06f;
+    public float dynamicPublishRateHz = 12f;
+
+    float nextDynamicPublishTime;
+
     [Header("Tomato Visual Marker (RViz)")]
     [Tooltip("Drag your Tomato GameObject here so RViz displays it live.")]
     public Transform tomato;
@@ -56,14 +65,22 @@ public class PlanningSceneSync : MonoBehaviour
     }
 
     void Update()
-    {
-        if (tomato == null || robotBase == null || ros == null) return;
-        if (Time.time < nextMarkerTime) return;
+        {
+            if (robotBase == null || ros == null) return;
 
-        nextMarkerTime = Time.time + (1f / Mathf.Max(1f, markerPublishRateHz));
-        PublishTomatoMarker();
-        UpdateTrailMarker();
-    }
+            // 1. Stream moving spheres to MoveIt /collision_object
+            if (dynamicSpheres.Count > 0 && Time.time >= nextDynamicPublishTime)
+            {
+                nextDynamicPublishTime = Time.time + (1f / Mathf.Max(1f, dynamicPublishRateHz));
+                PublishDynamicSpheres();
+            }
+
+            // 2. Existing visual markers
+            if (tomato == null || Time.time < nextMarkerTime) return;
+            nextMarkerTime = Time.time + (1f / Mathf.Max(1f, markerPublishRateHz));
+            PublishTomatoMarker();
+            UpdateTrailMarker();
+        }
 
     [ContextMenu("Publish Obstacles")]
     public void PublishAll()
@@ -184,5 +201,49 @@ public class PlanningSceneSync : MonoBehaviour
         };
 
         ros.Publish(trailMarkerTopic, marker);
+    }
+
+    void PublishDynamicSpheres()
+    {
+        foreach (var sphere in dynamicSpheres)
+        {
+            if (sphere == null || !sphere.gameObject.activeInHierarchy) continue;
+
+            Transform t = sphere.transform;
+            Vector3 worldCenter = t.TransformPoint(sphere.center);
+            float maxScale = Mathf.Max(
+                Mathf.Abs(t.lossyScale.x),
+                Mathf.Abs(t.lossyScale.y),
+                Mathf.Abs(t.lossyScale.z)
+            );
+            double radius = (sphere.radius * maxScale) + dynamicSphereMargin;
+
+            // Unity (x right, y up, z forward) -> ROS (x forward, y left, z up)
+            Vector3 lp = robotBase.InverseTransformPoint(worldCenter);
+            Quaternion lr = Quaternion.Inverse(robotBase.rotation) * t.rotation;
+
+            var pose = new PoseMsg(
+                new PointMsg(lp.z, -lp.x, lp.y),
+                new QuaternionMsg(-lr.z, lr.x, -lr.y, lr.w)
+            );
+
+            var msg = new CollisionObjectMsg
+            {
+                header = new HeaderMsg { frame_id = frameId },
+                id = sphere.gameObject.name,
+                primitives = new[]
+                {
+                    new SolidPrimitiveMsg
+                    {
+                        type = SolidPrimitiveMsg.SPHERE,
+                        dimensions = new double[] { radius }
+                    }
+                },
+                primitive_poses = new[] { pose },
+                operation = CollisionObjectMsg.ADD
+            };
+
+            ros.Publish(topic, msg);
+        }
     }
 }

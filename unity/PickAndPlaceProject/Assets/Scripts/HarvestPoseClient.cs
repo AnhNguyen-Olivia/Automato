@@ -72,9 +72,19 @@ public class HarvestPoseClient : MonoBehaviour
     [Header("Reinforcement Learning State")]
     [Tooltip("Drag the colliders for the Base, Link 1, Link 2, etc., here in order.")]
     public List<Collider> robotLinkColliders;
-    
+
     [Tooltip("Drag the colliders of all dynamic obstacles here.")]
     public List<Collider> obstacleColliders;
+
+    [Header("Dynamic Obstacle Avoidance (RRT Replanning)")]
+    [Tooltip("If any robot link comes closer than this (metres) to a dynamic obstacle, abort and replan.")]
+    public float dynamicSafetyDistance = 0.12f;
+    [Tooltip("Max number of mid-move RRT replans allowed per step.")]
+    public int maxReplansPerStep = 5;
+    [Tooltip("Pause (seconds) after aborting before requesting a new RRT plan.")]
+    public float replanCooldown = 0.15f;
+
+    bool trajectoryAborted = false;
 
     Rigidbody grabbedRb;
     Transform grabbedOriginalParent;
@@ -357,6 +367,40 @@ public class HarvestPoseClient : MonoBehaviour
         Debug.Log($"[Release] '{obj.name}' detached from gripper.");
     }
 
+    // --------------------------------------------------- dynamic obstacle guard
+
+    bool IsDynamicObstacleTooClose(out float closestDist)
+    {
+        closestDist = float.MaxValue;
+        if (robotLinkColliders == null || obstacleColliders == null) return false;
+
+        foreach (Collider linkCol in robotLinkColliders)
+        {
+            if (linkCol == null) continue;
+            foreach (Collider obsCol in obstacleColliders)
+            {
+                if (obsCol == null || !obsCol.gameObject.activeInHierarchy) continue;
+
+                Vector3 pObs = obsCol.ClosestPoint(linkCol.bounds.center);
+                Vector3 pLink = linkCol.ClosestPoint(pObs);
+                float d = Vector3.Distance(pObs, pLink);
+                if (d < closestDist) closestDist = d;
+            }
+        }
+        return closestDist < dynamicSafetyDistance;
+    }
+
+    void HoldCurrentJoints()
+    {
+        foreach (var ab in joints.Values)
+        {
+            if (ab == null || ab.dofCount == 0) continue;
+            var d = ab.xDrive;
+            d.target = ab.jointPosition[0] * Mathf.Rad2Deg;
+            ab.xDrive = d;
+        }
+    }
+
     // --------------------------------------------------------------- sequence
 
     public void OnHarvestButtonClicked()
@@ -467,7 +511,7 @@ public class HarvestPoseClient : MonoBehaviour
             (basket,      gripperClosed, "Lower into basket"),
             (basket,      gripperOpen,   "Release tomato"),
             (basket + up, gripperOpen,   "Lift from basket"),
-            (startPosition, ReturnHomeSentinel, "Return to exact start joints")
+            (startPosition, ReturnHomeSentinel, "Return to rest-ready pose")
         };
 
         bool completed = true;
@@ -495,100 +539,116 @@ public class HarvestPoseClient : MonoBehaviour
     IEnumerator SendAndAnimate(Vector3 targetPosition, Quaternion targetRotation, float gripperPosition, string stepLabel)
     {
         lastStepOk = false;
-        bool done = false;
-        HarvestPoseResponse result = null;
 
         // Express the target in the robot base's frame, then convert Unity -> ROS.
         // moveItFrameCorrectionEuler compensates if MoveIt's tip frame differs from Unity's tool0 orientation.
         Vector3 localPos = robotBase.InverseTransformPoint(targetPosition);
         Quaternion localRot = Quaternion.Inverse(robotBase.rotation) * targetRotation * Quaternion.Euler(moveItFrameCorrectionEuler);
-
-        HarvestPoseRequest request = new HarvestPoseRequest();
-        request.target_pose = new PoseMsg(
-            new PointMsg(localPos.z, -localPos.x, localPos.y),
-            new QuaternionMsg(-localRot.z, localRot.x, -localRot.y, localRot.w)
-        );
-        request.gripper_position = gripperPosition;
-
         float realGripperPos = (gripperPosition <= ReturnHomeSentinel) ? gripperOpen : gripperPosition;
 
-        List<Vector3> unityDistances = GetDistanceVectors();
-        request.distance_vectors = new Vector3Msg[unityDistances.Count];
-        for (int i = 0; i < unityDistances.Count; i++)
+        for (int attempt = 0; attempt <= maxReplansPerStep; attempt++)
         {
-            // Note: Coordinate conversion (Z, -X, Y) matches your existing target_pose conversion logic
-            request.distance_vectors[i] = new Vector3Msg(
-                unityDistances[i].z, 
-                -unityDistances[i].x, 
-                unityDistances[i].y
+            bool done = false;
+            HarvestPoseResponse result = null;
+
+            HarvestPoseRequest request = new HarvestPoseRequest();
+            request.target_pose = new PoseMsg(
+                new PointMsg(localPos.z, -localPos.x, localPos.y),
+                new QuaternionMsg(-localRot.z, localRot.x, -localRot.y, localRot.w)
             );
+            request.gripper_position = gripperPosition;
+
+            List<Vector3> unityDistances = GetDistanceVectors();
+            request.distance_vectors = new Vector3Msg[unityDistances.Count];
+            for (int i = 0; i < unityDistances.Count; i++)
+            {
+                // Note: Coordinate conversion (Z, -X, Y) matches your existing target_pose conversion logic
+                request.distance_vectors[i] = new Vector3Msg(
+                    unityDistances[i].z,
+                    -unityDistances[i].x,
+                    unityDistances[i].y
+                );
+            }
+
+            Debug.Log($"[{stepLabel}] Sending request (attempt {attempt + 1})... ROS pos=({localPos.z:F3}, {-localPos.x:F3}, {localPos.y:F3})");
+
+            ros.SendServiceMessage<HarvestPoseResponse>(serviceName, request, (HarvestPoseResponse response) =>
+            {
+                result = response;
+                done = true;
+            });
+
+            float t0 = Time.realtimeSinceStartup;
+            yield return new WaitUntil(() => done || Time.realtimeSinceStartup - t0 > serviceTimeout);
+
+            if (!done)
+            {
+                Debug.LogError($"[{stepLabel}] Service timed out after {serviceTimeout:F0}s. Is the ROS side running?");
+                yield break;
+            }
+
+            if (result == null || !result.success)
+            {
+                Debug.LogWarning($"[{stepLabel}] Plan attempt {attempt + 1} failed: {result?.message}");
+                yield return new WaitForSeconds(replanCooldown);
+                continue;
+            }
+
+            Debug.Log($"[{stepLabel}] Plan OK (attempt {attempt + 1}), animating {result.trajectory.points.Length} points...");
+            yield return PlayTrajectory(result.trajectory);
+
+            if (!trajectoryAborted)
+            {
+                yield return new WaitForSeconds(armSettleTime);
+
+                ApplyGripper(realGripperPos);
+                yield return new WaitForSeconds(gripperSettleTime);
+
+                // Diagnostic: how far is the real approach axis from straight down?
+                Transform tool = ToolTransform();
+                if (tool != null)
+                {
+                    Vector3 axisWorld = tool.TransformDirection(toolApproachLocal.normalized);
+                    Debug.Log($"[{stepLabel}] approach axis is {Vector3.Angle(axisWorld, Vector3.down):F1}° away from straight down");
+                }
+
+                Debug.Log($"[{stepLabel}] Animation complete.");
+                lastStepOk = true;
+                yield break;
+            }
+
+            // Aborted due to dynamic obstacle -> pause briefly and replan from live /joint_states
+            yield return new WaitForSeconds(replanCooldown);
         }
 
-        Debug.Log($"[{stepLabel}] Sending request... ROS pos=({localPos.z:F3}, {-localPos.x:F3}, {localPos.y:F3})");
-
-        ros.SendServiceMessage<HarvestPoseResponse>(serviceName, request, (HarvestPoseResponse response) =>
-        {
-            result = response;
-            done = true;
-        });
-
-        float t0 = Time.realtimeSinceStartup;
-        yield return new WaitUntil(() => done || Time.realtimeSinceStartup - t0 > serviceTimeout);
-
-        if (!done)
-        {
-            Debug.LogError($"[{stepLabel}] Service timed out after {serviceTimeout:F0}s. Is the ROS side running?");
-            yield break;
-        }
-
-        if (result == null || !result.success)
-        {
-            Debug.LogError($"[{stepLabel}] FAILED: {result?.message}");
-            yield break;
-        }
-
-        Debug.Log($"[{stepLabel}] Plan OK, animating {result.trajectory.points.Length} points...");
-        yield return PlayTrajectory(result.trajectory);
-        yield return new WaitForSeconds(armSettleTime);
-
-        ApplyGripper(realGripperPos);
-        yield return new WaitForSeconds(gripperSettleTime);
-
-        // Diagnostic: how far is the real approach axis from straight down?
-        Transform tool = ToolTransform();
-        if (tool != null)
-        {
-            Vector3 axisWorld = tool.TransformDirection(toolApproachLocal.normalized);
-            Debug.Log($"[{stepLabel}] approach axis is {Vector3.Angle(axisWorld, Vector3.down):F1}° away from straight down");
-        }
-
-        Debug.Log($"[{stepLabel}] Animation complete.");
-        lastStepOk = true;
+        Debug.LogError($"[{stepLabel}] Exceeded max replans ({maxReplansPerStep}).");
     }
 
     void SetArmTargets(ArticulationBody[] cols, double[] from, double[] to, float a)
     {
-        // For BiRRT-APF pruned paths, smoothing factor should be increased 
+        // For BiRRT-APF pruned paths, smoothing factor should be increased
         // to handle larger distances between the optimized keypoints
         float smoothingFactor = 0.4f; // Increased from 0.2f for wider keypoint spans
 
         for (int i = 0; i < cols.Length && i < from.Length && i < to.Length; i++)
         {
             if (cols[i] == null) continue;
-            
+
             double rad = from[i] + (to[i] - from[i]) * a;
             var drive = cols[i].xDrive;
-            
+
             float commandedTarget = (float)(rad * Mathf.Rad2Deg);
-            
+
             drive.target = Mathf.Lerp(drive.target, commandedTarget, smoothingFactor);
-            
+
             cols[i].xDrive = drive;
         }
     }
 
     IEnumerator PlayTrajectory(RosMessageTypes.Trajectory.JointTrajectoryMsg trajectory)
     {
+        trajectoryAborted = false;
+
         if (joints.Count == 0) FindJoints();
 
         // Resolve each trajectory column to an ArticulationBody once, by name.
@@ -632,6 +692,14 @@ public class HarvestPoseClient : MonoBehaviour
         int seg = 0;
         while (true)
         {
+            if (IsDynamicObstacleTooClose(out float dist))
+            {
+                Debug.LogWarning($"[DynamicGuard] Obstacle within {dist:F3} m (< {dynamicSafetyDistance:F3} m). Aborting trajectory to replan with RRT!");
+                HoldCurrentJoints();
+                trajectoryAborted = true;
+                yield break;
+            }
+
             float t = Time.time - start;
             bool finished = t >= times[n - 1];
             if (finished) t = times[n - 1];
@@ -653,22 +721,28 @@ public class HarvestPoseClient : MonoBehaviour
         }
     }
 
-
     public List<Vector3> GetDistanceVectors()
     {
         List<Vector3> distanceVectors = new List<Vector3>();
 
+        if (robotLinkColliders == null || obstacleColliders == null)
+            return distanceVectors;
+
         // i = 0 to n (Base, Link1, Link2...)
         foreach (Collider linkCol in robotLinkColliders)
         {
+            if (linkCol == null) continue;
+
             Vector3 shortestVector = Vector3.positiveInfinity;
             float minDistance = float.MaxValue;
 
             foreach (Collider obsCol in obstacleColliders)
             {
+                if (obsCol == null || !obsCol.gameObject.activeInHierarchy) continue;
+
                 // Find the closest point on the obstacle to the link's center
                 Vector3 closestPointOnObstacle = obsCol.ClosestPoint(linkCol.bounds.center);
-                
+
                 // Find the closest point on the link to that obstacle point
                 Vector3 closestPointOnLink = linkCol.ClosestPoint(closestPointOnObstacle);
 
@@ -682,7 +756,7 @@ public class HarvestPoseClient : MonoBehaviour
                     shortestVector = distanceVector;
                 }
             }
-            
+
             // Add the shortest vector found for this specific link
             distanceVectors.Add(shortestVector);
         }

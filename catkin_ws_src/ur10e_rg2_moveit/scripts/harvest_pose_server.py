@@ -28,7 +28,7 @@ from moveit_msgs.srv import (
 from ur10e_rg2_moveit.srv import HarvestPose, HarvestPoseResponse
 from trajectory_msgs.msg import JointTrajectoryPoint
 from tf.transformations import quaternion_from_euler, quaternion_multiply, quaternion_matrix
-
+from sensor_msgs.msg import JointState
 
 # Unity must send a gripper_position below this value to request a state reset
 # (e.g. -999). Normal finger angles (grip_open = -0.2284, grip_close = 0.7853)
@@ -49,6 +49,17 @@ ARM_JOINT_NAMES = [
     "wrist_2_joint",
     "wrist_3_joint",
 ]
+
+# Bent-elbow "rest-ready" pose (radians) for the next harvest cycle.
+# Adjust shoulder_pan_joint if your workspace is rotated relative to base_link.
+REST_READY_JOINTS = {
+    "shoulder_pan_joint":  0.0,      #   0 deg: faces forward toward workspace
+    "shoulder_lift_joint": -2.18,    # -125 deg: upper arm angled back ~35 deg from vertical
+    "elbow_joint":          1.92,    # +110 deg: forearm bent forward/upward
+    "wrist_1_joint":       -1.31,    #  -75 deg: levels the wrist
+    "wrist_2_joint":       -1.5708,  #  -90 deg: points tool flange out/down
+    "wrist_3_joint":        0.0,     #    0 deg: neutral gripper roll
+}
 
 JOINT_SPIN_WEIGHTS = {
     "shoulder_pan_joint": 1.4,
@@ -215,6 +226,26 @@ class HarvestPoseServer:
 
         return True  # Collision-free path
 
+    def _joint_state_cb(self, msg):
+        for name, pos in zip(msg.name, msg.position):
+            if name in ARM_JOINT_NAMES:
+                self.live_joint_map[name] = float(pos)
+
+    def has_live_arm_joints(self):
+        return all(j in self.live_joint_map for j in ARM_JOINT_NAMES)
+
+    def make_live_start_state(self):
+        """Build a MoveIt RobotState using the latest live /joint_states from Unity."""
+        state = self.arm_group.get_current_state()
+        normalize_joint_state(state)
+        names = list(state.joint_state.name)
+        positions = list(state.joint_state.position)
+        for jname, val in self.live_joint_map.items():
+            if jname in names:
+                positions[names.index(jname)] = val
+        state.joint_state.position = positions
+        return state
+
     def get_key_points_pruning(self, trajectory_points, start_state):
         """
         Path pruning based on the triangle inequality principle (Algorithm 5).
@@ -272,6 +303,11 @@ class HarvestPoseServer:
         self.last_joint_positions = None
         self.last_pose = None
         self.original_joint_positions = None
+
+        self.live_joint_map = {}
+        self.joint_state_sub = rospy.Subscriber(
+            "/joint_states", JointState, self._joint_state_cb, queue_size=1
+        )
 
         rospy.loginfo("Waiting for /check_state_validity service...")
         rospy.wait_for_service("/check_state_validity", timeout=5.0)
@@ -433,66 +469,65 @@ class HarvestPoseServer:
         )
 
         # =========================================================
-        # 1. ISOLATED RETURN HOME INTERCEPT
+        # 1. ISOLATED RETURN HOME INTERCEPT -> REST-READY POSE
         # =========================================================
         RETURN_HOME_SENTINEL = -50.0
         if req.gripper_position <= RETURN_HOME_SENTINEL and req.gripper_position > RESET_SENTINEL:
-            rospy.loginfo("Commanded to return home and fold flat.")
+            rospy.loginfo("Commanded to return to rest-ready pose.")
 
-            if self.last_joint_positions is not None:
+            if self.has_live_arm_joints():
+                start_state = self.make_live_start_state()
+                self.arm_group.set_start_state(start_state)
+            elif self.last_joint_positions is not None:
                 start_state = self.make_tracked_start_state()
                 self.arm_group.set_start_state(start_state)
             else:
                 self.arm_group.set_start_state_to_current_state()
                 start_state = self.arm_group.get_current_state()
 
-            if hasattr(self, 'original_joint_positions') and self.original_joint_positions:
-                # Copy the saved upright joints, but fold the shoulder and wrist down 90 degrees to flat (0.0)
-                folded_target = dict(self.original_joint_positions)
-                if 'shoulder_lift_joint' in folded_target:
-                    folded_target['shoulder_lift_joint'] = 0.0
-                if 'wrist_1_joint' in folded_target:
-                    folded_target['wrist_1_joint'] = 0.0
+            self.arm_group.set_joint_value_target(REST_READY_JOINTS)
 
-                self.arm_group.set_joint_value_target(folded_target)
-
-                plan_success = False
-                arm_plan = None
-                for attempt in (1, 2):
-                    plan_success, arm_plan, _, error_code = self.arm_group.plan()
-                    if plan_success:
-                        break
-                    rospy.sleep(0.5)
-
-                self.arm_group.clear_pose_targets()
-
+            plan_success = False
+            arm_plan = None
+            error_code = None
+            for attempt in (1, 2):
+                plan_success, arm_plan, _, error_code = self.arm_group.plan()
                 if plan_success:
-                    pruned_points = self.get_key_points_pruning(arm_plan.joint_trajectory.points, start_state)
-                    arm_plan.joint_trajectory.points = pruned_points
-                    arm_plan = self.arm_group.retime_trajectory(
-                        start_state, arm_plan, velocity_scaling_factor=0.3, acceleration_scaling_factor=0.3
-                    )
+                    break
+                rospy.sleep(0.5)
 
-                    response.trajectory = arm_plan.joint_trajectory
-                    self.last_joint_names = list(arm_plan.joint_trajectory.joint_names)
-                    self.last_joint_positions = list(arm_plan.joint_trajectory.points[-1].positions)
-                    self.last_pose = req.target_pose
-                    response.success = True
-                    response.message = "Returned to flat position."
-                    return response
-                else:
-                    response.success = False
-                    response.message = "Return home failed (error_code={}).".format(error_code)
-                    return response
+            self.arm_group.clear_pose_targets()
+
+            if plan_success:
+                pruned_points = self.get_key_points_pruning(arm_plan.joint_trajectory.points, start_state)
+                arm_plan.joint_trajectory.points = pruned_points
+                arm_plan = self.arm_group.retime_trajectory(
+                    start_state, arm_plan, velocity_scaling_factor=0.3, acceleration_scaling_factor=0.3
+                )
+
+                response.trajectory = arm_plan.joint_trajectory
+                self.last_joint_names = list(arm_plan.joint_trajectory.joint_names)
+                self.last_joint_positions = list(arm_plan.joint_trajectory.points[-1].positions)
+                self.last_pose = req.target_pose
+                response.success = True
+                response.message = "Returned to rest-ready pose."
+                return response
             else:
                 response.success = False
-                response.message = "No original joints saved to return to."
+                response.message = "Return to rest-ready pose failed (error_code={}).".format(error_code)
                 return response
 
         # =========================================================
         # 2. MAIN PLANNING LOGIC
         # =========================================================
-        if self.last_joint_positions is not None:
+        if self.has_live_arm_joints():
+            start_state = self.make_live_start_state()
+            self.arm_group.set_start_state(start_state)
+            start_pos = self.arm_group.get_current_pose().pose.position
+            rospy.loginfo("Planning from LIVE /joint_states.")
+            if self.original_joint_positions is None:
+                self.original_joint_positions = dict(self.live_joint_map)
+        elif self.last_joint_positions is not None:
             start_state = self.make_tracked_start_state()
             self.arm_group.set_start_state(start_state)
             start_pos = self.last_pose.position
