@@ -53,7 +53,7 @@ public class ArmController : MonoBehaviour
         {
             var d = ab.xDrive;
             d.stiffness = stiffness; d.damping = damping; d.forceLimit = forceLimit;
-            if (ab.dofCount > 0) d.target = ab.jointPosition[0] * Mathf.Rad2Deg; // hold current pose
+            // if (ab.dofCount > 0) d.target = ab.jointPosition[0] * Mathf.Rad2Deg; // hold current pose
             ab.xDrive = d;
             ab.useGravity = false;
         }

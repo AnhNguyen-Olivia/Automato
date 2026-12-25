@@ -1,12 +1,14 @@
 using UnityEngine;
 
-/// Moves a dynamic obstacle back and forth (or in a figure-8/orbit) near the robot arm.
+/// Moves a dynamic obstacle back and forth and exposes its world-space velocity for IVPF.
 public class DynamicObstacleMover : MonoBehaviour
 {
     public Vector3 moveAxis = new Vector3(1f, 0f, 0f);
     public float amplitude = 0.25f;   // metres from start position
-    public float speed = 0.8f;        // rad/sec (keep moderate so RRT has time to replan)
+    public float speed = 0.8f;        // rad/sec
     public float phaseOffset = 0f;
+
+    public Vector3 CurrentVelocity { get; private set; }
 
     Vector3 startPos;
 
@@ -17,7 +19,11 @@ public class DynamicObstacleMover : MonoBehaviour
 
     void Update()
     {
-        float offset = Mathf.Sin(Time.time * speed + phaseOffset) * amplitude;
-        transform.position = startPos + moveAxis.normalized * offset;
+        Vector3 dir = moveAxis.normalized;
+        float phase = Time.time * speed + phaseOffset;
+        transform.position = startPos + dir * (Mathf.Sin(phase) * amplitude);
+
+        // Exact time derivative of sin(t * speed + phase) * amplitude
+        CurrentVelocity = dir * (Mathf.Cos(phase) * amplitude * speed);
     }
 }
