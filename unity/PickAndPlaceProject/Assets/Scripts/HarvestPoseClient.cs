@@ -98,6 +98,20 @@ public class HarvestPoseClient : MonoBehaviour
     public float driveDamping = 10000f;
     public float driveForceLimit = 10000f;
 
+    [Header("Startup Pose")]
+    [Tooltip("Snap the UR10e into the elevated bent-elbow ready pose as soon as Play starts.")]
+    public bool startInReadyPose = true;
+
+    static readonly Dictionary<string, float> readyPoseRadians = new Dictionary<string, float>
+    {
+        { "shoulder_pan_joint",   0.0f    },
+        { "shoulder_lift_joint", -2.18f   },
+        { "elbow_joint",          1.92f   },
+        { "wrist_1_joint",       -1.31f   },
+        { "wrist_2_joint",       -1.5708f },
+        { "wrist_3_joint",        0.0f    },
+    };
+
     [System.Serializable]
     public class GripperJointSetting
     {
@@ -205,19 +219,32 @@ public class HarvestPoseClient : MonoBehaviour
 
     void ConfigureDrives()
     {
-        foreach (var ab in joints.Values)
+        foreach (var kv in joints)
         {
+            string jointName = kv.Key;
+            ArticulationBody ab = kv.Value;
+
             var d = ab.xDrive;
             d.stiffness = driveStiffness;
             d.damping = driveDamping;
             d.forceLimit = driveForceLimit;
-            // Hold the current pose instead of snapping to a target of 0.
+
             if (ab.dofCount > 0)
-                d.target = ab.jointPosition[0] * Mathf.Rad2Deg;
+            {
+                float targetRad = ab.jointPosition[0];
+                if (startInReadyPose && readyPoseRadians.TryGetValue(jointName, out float readyRad))
+                {
+                    targetRad = readyRad;
+                    ab.jointPosition = new ArticulationReducedSpace(readyRad);
+                    ab.jointVelocity = new ArticulationReducedSpace(0f);
+                }
+                d.target = targetRad * Mathf.Rad2Deg;
+            }
+
             ab.xDrive = d;
             ab.useGravity = false;
         }
-        Debug.Log("[HarvestPoseClient] Drives configured.");
+        Debug.Log("[HarvestPoseClient] Drives configured" + (startInReadyPose ? " (initialized to ready pose)." : "."));
     }
 
     /// Measures the approach axis and TCP offset from the Grip Attach Point, so they can't be wrong by guesswork.

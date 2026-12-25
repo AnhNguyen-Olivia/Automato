@@ -2541,6 +2541,7 @@ GameObject:
   - component: {fileID: 600220003}
   - component: {fileID: 600220002}
   - component: {fileID: 600220001}
+  - component: {fileID: 600220005}
   m_Layer: 0
   m_Name: base_link_inertia
   m_TagString: Untagged
@@ -2665,6 +2666,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   IsBaseLink: 0
+--- !u!114 &600220005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 600219999}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d42998fce5ed1f7448b73860735cd694, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  startInReadyPose: 1
 --- !u!1 &614764451
 GameObject:
   m_ObjectHideFlags: 8
@@ -3038,8 +3052,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.7
-  m_ParentAnchorPosition: {x: 0.00000008940706, y: 0.000000357628, z: 8.52651e-14}
-  m_ParentAnchorRotation: {x: -0.000000031610156, y: 0.000000010536722, z: 0.70710707, w: 0.70710707}
+  m_ParentAnchorPosition: {x: 0.00000032037508, y: 0.00000026077032, z: 0.00000023841858}
+  m_ParentAnchorRotation: {x: 0.000000014889281, y: -0.000000014889281, z: 0.7071072, w: 0.7071072}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
   m_MatchAnchors: 1
@@ -3120,8 +3134,8 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 685166258}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.7763573e-15, y: 0.17415008, z: -0.57155013}
+  m_LocalRotation: {x: -0.0000000057575935, y: 0.6091593, z: 0.000000039878167, w: 0.7930479}
+  m_LocalPosition: {x: -0.00000013411048, y: 0.17414989, z: -0.57155037}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3179,7 +3193,7 @@ ArticulationBody:
   m_ParentAnchorRotation: {x: 0, y: 0, z: -0.7071069, w: 0.7071069}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_MatchAnchors: 1
+  m_MatchAnchors: 0
   m_ArticulationJointType: 2
   m_LinearX: 1
   m_LinearY: 0
@@ -3193,7 +3207,7 @@ ArticulationBody:
     stiffness: 100000
     damping: 10000
     forceLimit: 10000
-    target: 0
+    target: -75.05747
     targetVelocity: 0
   m_YDrive:
     lowerLimit: 0
@@ -3477,8 +3491,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.05
-  m_ParentAnchorPosition: {x: 0.0076781483, y: 0.14229758, z: 0.000000037826197}
-  m_ParentAnchorRotation: {x: 0, y: 0.70710707, z: 0, w: 0.70710707}
+  m_ParentAnchorPosition: {x: 0.007678372, y: 0.1422975, z: 0.00000024644237}
+  m_ParentAnchorRotation: {x: 0, y: 0.7071072, z: 0, w: 0.7071072}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_MatchAnchors: 1
@@ -3773,7 +3787,7 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 821911294}
-  m_LocalRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
+  m_LocalRotation: {x: 0.62694, y: 0.62694, z: -0.3270265, w: 0.32702646}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -3832,7 +3846,7 @@ ArticulationBody:
   m_ParentAnchorRotation: {x: 0, y: 0, z: -1.0000001, w: 0}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_MatchAnchors: 1
+  m_MatchAnchors: 0
   m_ArticulationJointType: 2
   m_LinearX: 1
   m_LinearY: 0
@@ -3846,7 +3860,7 @@ ArticulationBody:
     stiffness: 100000
     damping: 10000
     forceLimit: 10000
-    target: 0
+    target: -124.90481
     targetVelocity: 0
   m_YDrive:
     lowerLimit: 0
@@ -4185,8 +4199,8 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 866513561}
-  m_LocalRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: 0.11985006, y: 0.000000059604645, z: 0}
+  m_LocalRotation: {x: 0.5000009, y: 0.5000009, z: -0.4999991, w: 0.49999905}
+  m_LocalPosition: {x: 0.11985026, y: -0.00000026005966, z: 0.000000029802322}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4244,7 +4258,7 @@ ArticulationBody:
   m_ParentAnchorRotation: {x: 0, y: 0, z: -1.0000002, w: 0}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_MatchAnchors: 1
+  m_MatchAnchors: 0
   m_ArticulationJointType: 2
   m_LinearX: 1
   m_LinearY: 0
@@ -4258,7 +4272,7 @@ ArticulationBody:
     stiffness: 100000
     damping: 10000
     forceLimit: 10000
-    target: 0
+    target: -90.000206
     targetVelocity: 0
   m_YDrive:
     lowerLimit: 0
@@ -4749,8 +4763,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.05
-  m_ParentAnchorPosition: {x: -0.0076779285, y: 0.14229758, z: 0.00000003874149}
-  m_ParentAnchorRotation: {x: -0.000000010536728, y: 0.707107, z: 0.000000010536717, w: -0.7071071}
+  m_ParentAnchorPosition: {x: -0.0076776454, y: 0.14229739, z: 0.00000023245647}
+  m_ParentAnchorRotation: {x: -5.1448623e-11, y: 0.7071071, z: -0.000000014889281, w: -0.70710725}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_MatchAnchors: 1
@@ -5931,8 +5945,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.05
-  m_ParentAnchorPosition: {x: 0.01717805, y: 0.12579758, z: 0.000000036276482}
-  m_ParentAnchorRotation: {x: 0, y: -0.70710707, z: 0, w: 0.70710707}
+  m_ParentAnchorPosition: {x: 0.017178161, y: 0.12579747, z: 0.0000002299915}
+  m_ParentAnchorRotation: {x: 0, y: -0.7071072, z: 0, w: 0.7071072}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: -0.7071068, z: -0, w: 0.7071068}
   m_MatchAnchors: 1
@@ -6049,8 +6063,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 1
-  m_ParentAnchorPosition: {x: 0.00000009685762, y: 0.00000035762793, z: 3.9732374e-14}
-  m_ParentAnchorRotation: {x: 0, y: 0.70710707, z: 0.70710707, w: 0}
+  m_ParentAnchorPosition: {x: 0.00000028312206, y: 0.00000009685749, z: 0.00000023841855}
+  m_ParentAnchorRotation: {x: -0.00000008940697, y: 0.70710707, z: 0.70710725, w: -0.000000059604645}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
   m_MatchAnchors: 1
@@ -6699,8 +6713,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 1
-  m_ParentAnchorPosition: {x: -3.9081036e-14, y: -0.00000008940702, z: 0.00000035762798}
-  m_ParentAnchorRotation: {x: -0.000000029802322, y: -0.70710707, z: -0.000000059604645, w: 0.7071071}
+  m_ParentAnchorPosition: {x: -0.0000002384186, y: -0.00000029802337, z: 0.00000018626444}
+  m_ParentAnchorRotation: {x: 0, y: -0.707107, z: -0.000000029802322, w: 0.7071073}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
   m_MatchAnchors: 1
@@ -7294,8 +7308,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.05
-  m_ParentAnchorPosition: {x: 0.03959192, y: 0.0381776, z: -0.000000008096661}
-  m_ParentAnchorRotation: {x: 0.000000010536713, y: 0.70710707, z: 0.000000010536711, w: 0.70710707}
+  m_ParentAnchorPosition: {x: 0.039591666, y: 0.038177315, z: -0.00000014220703}
+  m_ParentAnchorRotation: {x: 0.00000002981972, y: 0.70710707, z: 0.000000059598282, w: 0.70710695}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_MatchAnchors: 1
@@ -7849,8 +7863,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.05
-  m_ParentAnchorPosition: {x: -0.017177967, y: 0.12579758, z: 0.00000003832426}
-  m_ParentAnchorRotation: {x: -4.2160926e-17, y: -0.7071071, z: -4.2160926e-17, w: 0.707107}
+  m_ParentAnchorPosition: {x: -0.017177654, y: 0.12579736, z: 0.00000023203924}
+  m_ParentAnchorRotation: {x: -1.0289991e-11, y: -0.70710725, z: -0.000000014827542, w: 0.7071071}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_MatchAnchors: 1
@@ -8066,8 +8080,8 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1580966820}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.6127}
+  m_LocalRotation: {x: -0.000000029802312, y: -0.81919163, z: -0, w: 0.57352}
+  m_LocalPosition: {x: -0.00000011920929, y: -0.000000059604645, z: -0.6127002}
   m_LocalScale: {x: 0.99999976, y: 0.99999976, z: 0.99999976}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -8125,7 +8139,7 @@ ArticulationBody:
   m_ParentAnchorRotation: {x: 0, y: 0, z: -0.7071069, w: 0.7071069}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_MatchAnchors: 1
+  m_MatchAnchors: 0
   m_ArticulationJointType: 2
   m_LinearX: 1
   m_LinearY: 0
@@ -8139,7 +8153,7 @@ ArticulationBody:
     stiffness: 100000
     damping: 10000
     forceLimit: 10000
-    target: 0
+    target: 110.0079
     targetVelocity: 0
   m_YDrive:
     lowerLimit: 0
@@ -8483,6 +8497,7 @@ MonoBehaviour:
   driveStiffness: 100000
   driveDamping: 10000
   driveForceLimit: 10000
+  startInReadyPose: 1
   gripperJoints:
   - linkName: left_outer_knuckle
     multiplier: 1
@@ -8524,7 +8539,8 @@ MonoBehaviour:
   - {fileID: 339404218}
   - {fileID: 339404218}
   - {fileID: 698836782}
-  dynamicSpheres: []
+  dynamicSpheres:
+  - {fileID: 2112472013}
   dynamicSphereMargin: 0.06
   dynamicPublishRateHz: 12
   tomato: {fileID: 1078671411}
@@ -8894,8 +8910,8 @@ ArticulationBody:
   m_Enabled: 1
   serializedVersion: 3
   m_Mass: 0.05
-  m_ParentAnchorPosition: {x: 0.039592143, y: 0.03817754, z: -8.431656e-11}
-  m_ParentAnchorRotation: {x: 0, y: 0.70710707, z: 0, w: 0.70710707}
+  m_ParentAnchorPosition: {x: 0.039592396, y: 0.03817751, z: 0.00000019363071}
+  m_ParentAnchorRotation: {x: 0, y: 0.7071072, z: 0, w: 0.7071072}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_MatchAnchors: 1
@@ -9378,7 +9394,7 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1935457042}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0.1807, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -9437,7 +9453,7 @@ ArticulationBody:
   m_ParentAnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_MatchAnchors: 1
+  m_MatchAnchors: 0
   m_ArticulationJointType: 2
   m_LinearX: 1
   m_LinearY: 0
@@ -9558,6 +9574,18 @@ PrefabInstance:
     - target: {fileID: 4371996094091024554, guid: e724c289b1aa27e4a8d5534b97035c59, type: 3}
       propertyPath: m_Name
       value: Tomato 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4473141426881686953, guid: e724c289b1aa27e4a8d5534b97035c59, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4888607471730996715, guid: e724c289b1aa27e4a8d5534b97035c59, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5743631085646908211, guid: e724c289b1aa27e4a8d5534b97035c59, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e724c289b1aa27e4a8d5534b97035c59, type: 3}
@@ -10368,9 +10396,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0793cafff563794a857f4f9d386f191, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveAxis: {x: 1, y: 0, z: 0}
-  amplitude: 0.5
-  speed: 0.8
+  moveAxis: {x: 0, y: 0, z: 1}
+  amplitude: 0.25
+  speed: 0.3
   phaseOffset: 0
 --- !u!1 &2117198670
 GameObject:
@@ -10443,8 +10471,8 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2122797041}
-  m_LocalRotation: {x: -0.000000061817246, y: 0, z: 0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: -0.11655013, y: 0.000000059604645, z: 0}
+  m_LocalRotation: {x: -0.000000059604602, y: -0.0000000894069, z: 0.7071068, w: 0.7071068}
+  m_LocalPosition: {x: -0.11655018, y: 0.00000045498902, z: 0.00000024586916}
   m_LocalScale: {x: 1, y: 1, z: 1.0000002}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10502,7 +10530,7 @@ ArticulationBody:
   m_ParentAnchorRotation: {x: -0.000000043711406, y: -0.000000043711406, z: 0, w: 1.0000004}
   m_AnchorPosition: {x: 0, y: 0, z: 0}
   m_AnchorRotation: {x: 0, y: 0, z: -0.7071068, w: 0.7071068}
-  m_MatchAnchors: 1
+  m_MatchAnchors: 0
   m_ArticulationJointType: 2
   m_LinearX: 1
   m_LinearY: 0
